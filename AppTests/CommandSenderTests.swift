@@ -19,6 +19,7 @@ final class GatedSend {
 
     /// Lets the oldest waiting command finish and gives the sender time to move on.
     func finish(_ delivery: CommandSender.Delivery = .confirmed) async {
+        guard !waiting.isEmpty else { return }
         waiting.removeFirst().resume(returning: delivery)
         await settle()
     }
@@ -98,8 +99,7 @@ struct CommandSenderTests {
 
         for value in 1...10 { sender.setTarget(value) }
         await gate.settle()
-        await gate.finish()
-        await gate.finish()
+        while gate.inFlightCount > 0 { await gate.finish() }
         await sender.settled()
 
         #expect(gate.sent.count <= 2)
