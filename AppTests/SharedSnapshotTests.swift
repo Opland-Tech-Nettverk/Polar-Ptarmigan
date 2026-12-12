@@ -19,7 +19,8 @@ struct SharedSnapshotTests {
 
     @Test func decodesASnapshotWithoutTheOptionalFields() throws {
         // What an older version of the app wrote: no mode, no link flag.
-        let json = #"{"currentC":9,"targetC":4,"updated":1800000000}"#
+        // `Date` is stored as seconds since the reference date, the default of JSONEncoder.
+        let json = #"{"currentC":9,"targetC":4,"updated":\#(t0.timeIntervalSinceReferenceDate)}"#
         let decoded = try JSONDecoder().decode(SharedSnapshot.self, from: Data(json.utf8))
         #expect(decoded.currentC == 9)
         #expect(decoded.targetC == 4)
@@ -83,7 +84,7 @@ struct SharedSnapshotTests {
         #expect(plan.offsets.count == 31)
         #expect(plan.offsets.first == 0)
         #expect(plan.offsets[1] == 60)
-        #expect(plan.offsets.last == 30 * 60)
+        #expect(plan.offsets.last == TimeInterval(1_800))
         #expect(plan.refreshAfter == 30 * 60)
     }
 
@@ -91,7 +92,7 @@ struct SharedSnapshotTests {
         let plan = WidgetTimelinePlan.plan(age: 31 * 60)
         #expect(plan.offsets.first == 0)
         #expect(plan.offsets[1] == 5 * 60)
-        #expect(plan.offsets.last == 60 * 60)
+        #expect(plan.offsets.last == TimeInterval(3_600))
         #expect(plan.refreshAfter == 60 * 60)
     }
 
