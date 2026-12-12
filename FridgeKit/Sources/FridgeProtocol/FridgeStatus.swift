@@ -6,6 +6,12 @@ public enum ProtocolVersion: Equatable, Sendable {
     case other(UInt8)
 }
 
+/// The unit the box displays and reports in. `FridgeStatus` temperatures are always Celsius.
+public enum TemperatureUnit: Equatable, Sendable {
+    case celsius
+    case fahrenheit
+}
+
 public enum CoolingMode: Equatable, Sendable {
     case max
     case eco
@@ -19,17 +25,20 @@ public enum BatteryProtection: Int, Sendable {
 
 /// A decoded status or notify frame.
 ///
-/// Temperatures are in degrees Celsius. For `.other` versions only the fields that
-/// are known to sit at the same positions are filled in: `mode` and `protection`
-/// are `nil`, and `batteryStep` is 0 because its position is not known to be the
-/// same.
+/// `currentC` and `targetC` are always degrees Celsius. When the box reports in
+/// Fahrenheit they are converted and rounded to the nearest degree, and `unit`
+/// tells which unit the box itself uses. For `.other` versions only the fields that
+/// are known to sit at the same positions are filled in: `mode`, `protection` and
+/// `batteryStep` are `nil`, and `unit` is `.celsius` (the unit byte is not known).
 public struct FridgeStatus: Equatable, Sendable {
     public var version: ProtocolVersion
     public var currentC: Int
     public var targetC: Int
     public var mode: CoolingMode?
     public var protection: BatteryProtection?
-    public var batteryStep: Int
+    public var batteryStep: Int?
+    /// The unit the box reports in; the temperature fields are Celsius either way.
+    public var unit: TemperatureUnit
     /// `true` for an unsolicited notification, `false` for an answer to a read.
     public var isNotify: Bool
 
@@ -39,7 +48,8 @@ public struct FridgeStatus: Equatable, Sendable {
         targetC: Int,
         mode: CoolingMode?,
         protection: BatteryProtection?,
-        batteryStep: Int,
+        batteryStep: Int?,
+        unit: TemperatureUnit = .celsius,
         isNotify: Bool
     ) {
         self.version = version
@@ -48,6 +58,7 @@ public struct FridgeStatus: Equatable, Sendable {
         self.mode = mode
         self.protection = protection
         self.batteryStep = batteryStep
+        self.unit = unit
         self.isNotify = isNotify
     }
 
@@ -57,6 +68,7 @@ public struct FridgeStatus: Equatable, Sendable {
         static let current = 2
         static let protection = 4
         static let target = 5
+        static let unit = 7
         static let mode = 8
     }
 
@@ -71,13 +83,16 @@ public struct FridgeStatus: Equatable, Sendable {
         let isNotify = type == 0x02
 
         if p.count == v1PayloadCount {
+            // 1 means Fahrenheit; 0 and any unknown value are treated as Celsius.
+            let unit: TemperatureUnit = p[Position.unit] == 1 ? .fahrenheit : .celsius
             return FridgeStatus(
                 version: .v1,
-                currentC: signed(p[Position.current]),
-                targetC: signed(p[Position.target]),
+                currentC: celsius(p[Position.current], unit: unit),
+                targetC: celsius(p[Position.target], unit: unit),
                 mode: mode(p[Position.mode]),
                 protection: BatteryProtection(rawValue: Int(p[Position.protection])),
                 batteryStep: Int(p[Position.battery]),
+                unit: unit,
                 isNotify: isNotify
             )
         }
@@ -91,13 +106,23 @@ public struct FridgeStatus: Equatable, Sendable {
             targetC: signed(p[Position.target]),
             mode: nil,
             protection: nil,
-            batteryStep: 0,
+            batteryStep: nil,
+            unit: .celsius,
             isNotify: isNotify
         )
     }
 
     private static func signed(_ byte: UInt8) -> Int {
         Int(Int8(bitPattern: byte))
+    }
+
+    /// The signed byte as whole degrees Celsius, converting from Fahrenheit if needed.
+    private static func celsius(_ byte: UInt8, unit: TemperatureUnit) -> Int {
+        let value = signed(byte)
+        switch unit {
+        case .celsius: return value
+        case .fahrenheit: return Int((Double(value - 32) * 5 / 9).rounded())
+        }
     }
 
     /// Newer firmware sends 3 for MAX and 4 for ECO, older firmware 0 and 1.

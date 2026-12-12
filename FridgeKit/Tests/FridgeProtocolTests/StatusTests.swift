@@ -20,12 +20,12 @@ private func measured(_ bytes: [UInt8]) -> Frame {
 }
 
 /// Builds a synthetic v1 payload: type, battery, current, right zone, protection,
-/// target, right zone target, unit, mode.
+/// target, right zone target, unit, mode. Temperature bytes are in the given unit.
 private func v1Payload(
     type: UInt8 = 0x01, battery: UInt8 = 0, current: UInt8 = 0, protection: UInt8 = 1,
-    target: UInt8 = 0, mode: UInt8 = 3
+    target: UInt8 = 0, unit: UInt8 = 0, mode: UInt8 = 3
 ) -> [UInt8] {
-    [type, battery, current, 0x00, protection, target, 0x00, 0x00, mode]
+    [type, battery, current, 0x00, protection, target, 0x00, unit, mode]
 }
 
 @Test func parsesMeasuredV1Status() throws {
@@ -36,6 +36,7 @@ private func v1Payload(
     #expect(s.protection == .low)
     #expect(s.mode == .max)
     #expect(s.batteryStep == 0)
+    #expect(s.unit == .celsius)
     #expect(s.isNotify == false)
 }
 
@@ -111,6 +112,8 @@ private func v1Payload(
     #expect(s.isNotify == true)
     #expect(s.mode == nil)
     #expect(s.protection == nil)
+    #expect(s.batteryStep == nil)
+    #expect(s.unit == .celsius)
 }
 
 @Test func otherVersionReadsSignedTemperatures() throws {
@@ -157,5 +160,44 @@ private func v1Payload(
     let full = v1Payload()
     for n in 1..<7 {
         #expect(FridgeStatus.parse(synthetic(Array(full.prefix(n)))) == nil)
+    }
+}
+
+@Test func fahrenheitIsConvertedToCelsius() throws {
+    // Synthetic: unit byte 1. 68 F = 20 C, 32 F = 0 C, 50 F = 10 C, 41 F = 5 C.
+    let s = try #require(FridgeStatus.parse(synthetic(v1Payload(current: 68, target: 32, unit: 1))))
+    #expect(s.unit == .fahrenheit)
+    #expect(s.currentC == 20)
+    #expect(s.targetC == 0)
+    let t = try #require(FridgeStatus.parse(synthetic(v1Payload(current: 50, target: 41, unit: 1))))
+    #expect(t.currentC == 10)
+    #expect(t.targetC == 5)
+}
+
+@Test func fahrenheitRoundsToNearest() throws {
+    // Synthetic: 70 F = 21.11 -> 21, 71 F = 21.67 -> 22, 24 F = -4.44 -> -4, 22 F = -5.56 -> -6.
+    func celsius(_ f: Int8) throws -> Int {
+        try #require(FridgeStatus.parse(synthetic(v1Payload(current: UInt8(bitPattern: f), unit: 1)))).currentC
+    }
+    #expect(try celsius(70) == 21)
+    #expect(try celsius(71) == 22)
+    #expect(try celsius(24) == -4)
+    #expect(try celsius(22) == -6)
+}
+
+@Test func fahrenheitNegativeIsSigned() throws {
+    // Synthetic: -4 F (0xFC) = -20 C, -8 F (0xF8) = -22 C (bottom of the control range).
+    let s = try #require(FridgeStatus.parse(synthetic(v1Payload(current: 0xFC, target: 0xF8, unit: 1))))
+    #expect(s.currentC == -20)
+    #expect(s.targetC == -22)
+}
+
+@Test func unknownUnitIsTreatedAsCelsius() throws {
+    // Synthetic: only 1 means Fahrenheit; 0 and unknown values keep the bytes as Celsius.
+    for unit: UInt8 in [0, 2, 0xFF] {
+        let s = try #require(FridgeStatus.parse(synthetic(v1Payload(current: 9, target: 4, unit: unit))))
+        #expect(s.unit == .celsius)
+        #expect(s.currentC == 9)
+        #expect(s.targetC == 4)
     }
 }
