@@ -1,0 +1,28 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "Appen er under bygging." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen er under bygging."
+          }
+        }
+      }
+    },
+    "Ptarmigan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
