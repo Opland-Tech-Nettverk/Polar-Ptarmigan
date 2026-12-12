@@ -1,10 +1,16 @@
 import FridgeProtocol
 import SwiftUI
 
-/// Strings of the main screen live in `Main.xcstrings`, so they stay apart from
-/// the strings other screens add to `Localizable.xcstrings`.
+/// Strings only the main screen uses live in `Main.xcstrings`, so they stay apart
+/// from the strings other screens add to `Localizable.xcstrings`.
 func mainText(_ value: String.LocalizationValue) -> LocalizedStringResource {
     LocalizedStringResource(value, table: "Main")
+}
+
+/// Strings the connect screen already has, read from `Localizable.xcstrings`
+/// so the same words are not kept twice.
+func sharedText(_ value: String.LocalizationValue) -> LocalizedStringResource {
+    LocalizedStringResource(value)
 }
 
 /// "1 grad", "3 grader": used for what VoiceOver reads.
@@ -12,15 +18,20 @@ func spokenDegrees(_ celsius: Int) -> String {
     String(localized: mainText("\(celsius) grader"))
 }
 
+extension PtTheme {
+    /// Good news, #3DDC97.
+    static let success = Color(red: 0x3D / 255, green: 0xDC / 255, blue: 0x97 / 255)
+}
+
 extension LinkBadge {
     var title: LocalizedStringResource {
         switch self {
-        case .connected: mainText("Tilkoblet")
-        case .connecting: mainText("Kobler til…")
+        case .connected: sharedText("Tilkoblet")
+        case .connecting: sharedText("Kobler til …")
         case .disconnected: mainText("Frakoblet")
-        case .busy: mainText("Opptatt eller utenfor rekkevidde")
-        case .bluetoothOff: mainText("Bluetooth er av")
-        case .unauthorized: mainText("Ingen Bluetooth-tilgang")
+        case .busy: sharedText("Opptatt eller utenfor rekkevidde")
+        case .bluetoothOff: sharedText("Bluetooth er av")
+        case .unauthorized: sharedText("Ingen tilgang til Bluetooth")
         }
     }
 
@@ -35,11 +46,16 @@ extension LinkBadge {
 
     var tint: Color {
         switch self {
-        case .connected: MainPalette.green
-        case .connecting: MainPalette.blue
+        case .connected: PtTheme.success
+        case .connecting: PtTheme.accent
         case .disconnected: .secondary
-        case .busy, .bluetoothOff, .unauthorized: MainPalette.orange
+        case .busy, .bluetoothOff, .unauthorized: PtTheme.warning
         }
+    }
+
+    /// Stands in for the status line while no status has arrived.
+    var placeholder: LocalizedStringResource {
+        self == .connected ? mainText("Henter status…") : title
     }
 }
 
@@ -54,16 +70,32 @@ extension StatusLine {
 
     var tint: Color {
         switch self {
-        case .coolingDown: MainPalette.blue
-        case .overTarget: MainPalette.orange
-        case .holding: MainPalette.green
+        case .coolingDown: PtTheme.accent
+        case .overTarget: PtTheme.warning
+        case .holding: PtTheme.success
         }
     }
 }
 
 extension DisabledReason {
+    /// The headline of a link problem; `nil` for the others.
+    var headline: LocalizedStringResource? {
+        switch self {
+        case .busy: sharedText("Opptatt eller utenfor rekkevidde")
+        case .bluetoothOff: sharedText("Bluetooth er av")
+        case .unauthorized: sharedText("\(FridgeDisplay.appName) har ikke tilgang til Bluetooth")
+        default: nil
+        }
+    }
+
     var explanation: LocalizedStringResource {
         switch self {
+        case .busy:
+            sharedText("Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre.")
+        case .bluetoothOff:
+            sharedText("Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen.")
+        case .unauthorized:
+            sharedText("Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger.")
         case .readOnlyUnconfirmed:
             mainText("Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen.")
         case .readOnlyNoChannel:
@@ -72,14 +104,37 @@ extension DisabledReason {
             mainText("Styring er ikke tilgjengelig uten tilkobling.")
         }
     }
+
+    /// Extra advice shown under the explanation of a busy box.
+    var hint: LocalizedStringResource? {
+        self == .busy
+            ? mainText("Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen.")
+            : nil
+    }
+
+    var symbol: String {
+        switch self {
+        case .busy: "exclamationmark.triangle"
+        case .bluetoothOff: "antenna.radiowaves.left.and.right.slash"
+        case .unauthorized: "lock.slash"
+        default: "lock"
+        }
+    }
+
+    /// What VoiceOver announces when the screen enters this state.
+    var announcement: String? {
+        guard let headline else { return nil }
+        return String(localized: headline)
+    }
 }
 
 extension CommandSender.Notice {
-    var text: LocalizedStringResource {
-        switch self {
-        case .failed: mainText("Kommandoen ble ikke bekreftet. Prøv igjen.")
-        case .switchedToMax: mainText("Byttet til MAX for å kunne endre temperatur")
-        }
+    var failureText: LocalizedStringResource {
+        mainText("Kommandoen ble ikke bekreftet. Prøv igjen.")
+    }
+
+    var switchText: LocalizedStringResource {
+        mainText("Byttet til MAX for å kunne endre temperatur")
     }
 }
 
@@ -91,12 +146,4 @@ extension BatteryProtection {
         case .high: mainText("Høy")
         }
     }
-}
-
-/// The few fixed colours of the main screen. The glow behind the cards uses them too.
-enum MainPalette {
-    static let background = Color(red: 0x0B / 255, green: 0x0F / 255, blue: 0x15 / 255)
-    static let blue = Color(red: 0x5A / 255, green: 0xB2 / 255, blue: 0xFF / 255)
-    static let green = Color(red: 0x3D / 255, green: 0xDC / 255, blue: 0x97 / 255)
-    static let orange = Color(red: 1.0, green: 0.72, blue: 0.35)
 }

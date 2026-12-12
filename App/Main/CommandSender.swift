@@ -3,13 +3,14 @@ import FridgeProtocol
 import Foundation
 import Observation
 
-/// Turns taps on the main screen into commands and keeps what the user just
-/// asked for on screen until the box confirms it.
+/// Turns taps on the main screen into commands, one at a time, and keeps what
+/// the user just asked for on screen until the box confirms it.
 ///
-/// Taps are never dropped: each one becomes a command and `FridgeConnection`
-/// runs them one at a time. While any command is in flight the screen shows the
-/// requested values; when the last one finishes (or one fails) it goes back to
-/// what the box reports.
+/// Commands run strictly in order, one in flight at a time. Waiting requests are
+/// coalesced per kind: while a temperature command is being delivered, only the
+/// latest requested target is kept and sent next, so ten quick taps on + cost at
+/// most two writes and end on the final value. A failure drops everything that
+/// is still waiting and shows the box's real values again.
 @MainActor
 @Observable
 final class CommandSender {
@@ -18,14 +19,46 @@ final class CommandSender {
         case failed
         /// Older firmware only takes a new temperature in MAX, so the box was switched.
         case switchedToMax
+        /// A command failed after the box had been switched to MAX.
+        case failedAfterSwitchToMax
+
+        var showsFailure: Bool { self != .switchedToMax }
+        var showsSwitch: Bool { self != .failed }
     }
 
-    typealias Send = @MainActor (FridgeCommand) async -> SendResult
+    /// What one delivered command came to.
+    struct Delivery: Equatable {
+        var result: SendResult
+        /// What the connection changed besides the command, read when the send returned.
+        var sideEffect: SideEffect?
 
-    @ObservationIgnored private let send: Send
-    @ObservationIgnored private let sideEffect: @MainActor () -> SideEffect?
+        static let confirmed = Delivery(result: .confirmed, sideEffect: nil)
+        static let failed = Delivery(result: .failed, sideEffect: nil)
+    }
 
-    private(set) var inFlight = 0
+    typealias Send = @MainActor (FridgeCommand) async -> Delivery
+
+    private enum Kind: Hashable {
+        case temperature, mode, protection
+
+        init(_ command: FridgeCommand) {
+            switch command {
+            case .setTemperature: self = .temperature
+            case .setMode: self = .mode
+            case .setProtection: self = .protection
+            }
+        }
+    }
+
+    /// How the sender reaches the box. Set when the screen appears and whenever
+    /// the connection changes; taps before that are ignored.
+    @ObservationIgnored var send: Send?
+
+    @ObservationIgnored private var queue: [Kind: FridgeCommand] = [:]
+    @ObservationIgnored private var order: [Kind] = []
+    @ObservationIgnored private var runner: Task<Void, Never>?
+
+    private(set) var inFlight: FridgeCommand?
     private(set) var pendingTarget: Int?
     private(set) var pendingMode: CoolingMode?
     private(set) var pendingProtection: BatteryProtection?
@@ -33,31 +66,27 @@ final class CommandSender {
     /// Changes with every new notice, so the view can time each one out on its own.
     private(set) var noticeToken = 0
 
-    var isSending: Bool { inFlight > 0 }
+    var isSending: Bool { inFlight != nil || !queue.isEmpty }
 
-    init(send: @escaping Send, sideEffect: @escaping @MainActor () -> SideEffect?) {
+    init(send: Send? = nil) {
         self.send = send
-        self.sideEffect = sideEffect
     }
 
-    @discardableResult
-    func setTarget(_ celsius: Int) -> Task<Void, Never> {
+    func setTarget(_ celsius: Int) {
         let value = MainMetrics.clamped(celsius)
         pendingTarget = value
-        return submit(.setTemperature(value))
+        enqueue(.setTemperature(value))
     }
 
-    @discardableResult
-    func setMode(_ mode: CoolingMode) -> Task<Void, Never> {
+    func setMode(_ mode: CoolingMode) {
         pendingMode = mode
         // The connection picks the mode codes the box uses; `legacy` is ignored there.
-        return submit(.setMode(mode, legacy: false))
+        enqueue(.setMode(mode, legacy: false))
     }
 
-    @discardableResult
-    func setProtection(_ level: BatteryProtection) -> Task<Void, Never> {
+    func setProtection(_ level: BatteryProtection) {
         pendingProtection = level
-        return submit(.setProtection(level))
+        enqueue(.setProtection(level))
     }
 
     /// Hides the notice with `token`, unless a newer one has replaced it.
@@ -65,27 +94,74 @@ final class CommandSender {
         if token == noticeToken { notice = nil }
     }
 
-    private func submit(_ command: FridgeCommand) -> Task<Void, Never> {
-        inFlight += 1
+    /// Drops requests that have not been sent yet, for when the screen goes away.
+    /// The command being delivered is left to finish: it is already on its way.
+    func cancelUnsent() {
+        queue = [:]
+        order = []
+        if inFlight == nil { clearPending() }
+    }
+
+    /// Returns when everything queued so far has been delivered or dropped.
+    func settled() async {
+        await runner?.value
+    }
+
+    // MARK: Queue
+
+    private func enqueue(_ command: FridgeCommand) {
         notice = nil
-        return Task {
-            let result = await send(command)
-            finish(result)
+        let kind = Kind(command)
+        if queue[kind] == nil { order.append(kind) }
+        queue[kind] = command
+        if runner == nil {
+            runner = Task { await run() }
         }
     }
 
-    private func finish(_ result: SendResult) {
-        inFlight -= 1
-        if result == .failed {
-            show(.failed)
-        } else if sideEffect() == .switchedToMax {
-            show(.switchedToMax)
+    private func dequeue() -> FridgeCommand? {
+        guard !order.isEmpty else { return nil }
+        return queue.removeValue(forKey: order.removeFirst())
+    }
+
+    private func run() async {
+        while let command = dequeue() {
+            inFlight = command
+            let delivery = await send?(command) ?? .failed
+            inFlight = nil
+            handle(delivery, for: command)
         }
-        if result == .failed || inFlight == 0 {
-            pendingTarget = nil
-            pendingMode = nil
-            pendingProtection = nil
+        clearPending()
+        runner = nil
+    }
+
+    private func handle(_ delivery: Delivery, for command: FridgeCommand) {
+        switch delivery.result {
+        case .confirmed:
+            // Show the box's own values once nothing newer of this kind is waiting.
+            if queue[Kind(command)] == nil { clearPending(for: command) }
+            if delivery.sideEffect == .switchedToMax { show(.switchedToMax) }
+        case .failed:
+            queue = [:]
+            order = []
+            clearPending()
+            let switched = delivery.sideEffect == .switchedToMax || notice == .switchedToMax
+            show(switched ? .failedAfterSwitchToMax : .failed)
         }
+    }
+
+    private func clearPending(for command: FridgeCommand) {
+        switch command {
+        case .setTemperature(let value): if pendingTarget == value { pendingTarget = nil }
+        case .setMode(let mode, _): if pendingMode == mode { pendingMode = nil }
+        case .setProtection(let level): if pendingProtection == level { pendingProtection = nil }
+        }
+    }
+
+    private func clearPending() {
+        pendingTarget = nil
+        pendingMode = nil
+        pendingProtection = nil
     }
 
     private func show(_ notice: Notice) {

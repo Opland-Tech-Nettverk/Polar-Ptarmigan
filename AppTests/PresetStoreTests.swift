@@ -54,3 +54,23 @@ struct PresetStoreTests {
         #expect(PresetStore(defaults: defaults).presets == PresetStore.defaultPresets)
     }
 }
+
+@MainActor
+struct PresetStoreRangeTests {
+    @Test func storedValuesOutsideTheBoxsRangeArePulledInside() throws {
+        let suite = "PresetStoreRangeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored = [
+            Preset(id: UUID(), name: "Varmt", targetC: 40),
+            Preset(id: UUID(), name: "Kaldt", targetC: -50),
+        ]
+        defaults.set(try JSONEncoder().encode(stored), forKey: PresetStore.defaultsKey)
+
+        let store = PresetStore(defaults: defaults)
+        #expect(store.presets.map(\.targetC) == [10, -22])
+
+        store.presets[0].targetC = 99
+        #expect(PresetStore(defaults: defaults).presets[0].targetC == 10)
+    }
+}

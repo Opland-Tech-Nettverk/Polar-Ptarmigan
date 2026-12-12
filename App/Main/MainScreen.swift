@@ -1,6 +1,7 @@
 import FridgeBLE
 import FridgeProtocol
 import SwiftUI
+import UIKit
 
 /// What the main screen can ask for. The live screen forwards these to a
 /// `CommandSender`; previews use empty closures.
@@ -9,6 +10,7 @@ struct MainActions {
     var setMode: (CoolingMode) -> Void = { _ in }
     var setProtection: (BatteryProtection) -> Void = { _ in }
     var openSettings: () -> Void = {}
+    var openSystemSettings: () -> Void = {}
 }
 
 /// The main screen: temperature, target, quick picks, mode and battery protection.
@@ -17,26 +19,49 @@ struct MainScreen: View {
     let presets: PresetStore
     let onOpenSettings: () -> Void
 
-    @State private var sender: CommandSender
+    @Environment(\.openURL) private var openURL
+    @State private var sender = CommandSender()
 
     init(connection: FridgeConnection, presets: PresetStore, onOpenSettings: @escaping () -> Void = {}) {
         self.connection = connection
         self.presets = presets
         self.onOpenSettings = onOpenSettings
-        _sender = State(initialValue: CommandSender(
-            send: { await connection.send($0) },
-            sideEffect: { connection.lastSideEffect }
-        ))
     }
 
     var body: some View {
         MainContent(state: state, actions: actions)
+            .onAppear(perform: bindSender)
+            .onChange(of: ObjectIdentifier(connection)) { bindSender() }
+            .onDisappear { sender.cancelUnsent() }
             .task(id: sender.noticeToken) {
                 guard sender.notice != nil else { return }
                 let token = sender.noticeToken
                 try? await Task.sleep(for: .seconds(6))
                 sender.dismissNotice(token: token)
             }
+            .onChange(of: connection.state) { old, new in
+                // Tell VoiceOver when the link runs into a problem; the card is easy to miss.
+                guard LinkBadge(old) != LinkBadge(new) else { return }
+                let reason = MainState.problem(for: LinkBadge(new))
+                if let text = reason?.announcement { announce(text) }
+            }
+            .onChange(of: sender.noticeToken) {
+                if let notice = sender.notice, notice.showsFailure {
+                    announce(String(localized: notice.failureText))
+                }
+            }
+    }
+
+    private func bindSender() {
+        let connection = connection
+        sender.send = { command in
+            let result = await connection.send(command)
+            return CommandSender.Delivery(result: result, sideEffect: connection.lastSideEffect)
+        }
+    }
+
+    private func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
     }
 
     private var state: MainState {
@@ -60,12 +85,16 @@ struct MainScreen: View {
             setTarget: { sender.setTarget($0) },
             setMode: { sender.setMode($0) },
             setProtection: { sender.setProtection($0) },
-            openSettings: onOpenSettings
+            openSettings: onOpenSettings,
+            openSystemSettings: {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
         )
     }
 }
 
-/// The main screen as a pure function of `MainState`.
+/// The main screen as a pure function of `MainState`. It draws no background:
+/// the root view puts the backdrop behind it.
 struct MainContent: View {
     let state: MainState
     let actions: MainActions
@@ -79,20 +108,20 @@ struct MainContent: View {
                 if hasNotes { notes }
                 GlassEffectContainer {
                     VStack(spacing: 12) {
+                        if let reason = state.disabledReason, reason.isLinkProblem {
+                            LinkProblemCard(reason: reason, openSettings: actions.openSystemSettings)
+                        }
                         temperatureCard
                         targetCard
                         modeCard
                         protectionCard
                     }
                 }
-                .opacity(state.disabledReason == nil ? 1 : 0.75)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background { MainBackground() }
-        .preferredColorScheme(.dark)
         .animation(.smooth, value: state.notice)
         .animation(.smooth, value: state.isSending)
     }
@@ -151,16 +180,22 @@ struct MainContent: View {
 
     // MARK: Notes
 
+    /// The link problems have a card of their own; everything else is a line here.
+    private var line: DisabledReason? {
+        guard let reason = state.disabledReason, !reason.isLinkProblem else { return nil }
+        return reason
+    }
+
     private var hasNotes: Bool {
-        state.disabledReason != nil || state.isSending || state.notice != nil
-            || (state.control == .unverified && state.hasStatus)
+        line != nil || state.isSending || state.notice != nil
+            || (state.control == .unverified && state.hasStatus && state.disabledReason == nil)
     }
 
     private var notes: some View {
         VStack(spacing: 6) {
-            if let reason = state.disabledReason {
-                NoteLine(symbol: "lock", text: reason.explanation, tint: MainPalette.orange)
-            } else if state.control == .unverified, state.hasStatus {
+            if let reason = line {
+                NoteLine(symbol: reason.symbol, text: reason.explanation, tint: PtTheme.warning)
+            } else if state.control == .unverified, state.hasStatus, state.disabledReason == nil {
                 NoteLine(symbol: "questionmark.circle", text: mainText("Styring ikke bekreftet ennå"))
             }
             if state.isSending {
@@ -175,11 +210,11 @@ struct MainContent: View {
                 .accessibilityElement(children: .combine)
             }
             if let notice = state.notice {
-                switch notice {
-                case .failed:
-                    NoteLine(symbol: "exclamationmark.circle", text: notice.text, tint: MainPalette.orange)
-                case .switchedToMax:
-                    NoteLine(symbol: "info.circle", text: notice.text)
+                if notice.showsFailure {
+                    NoteLine(symbol: "exclamationmark.circle", text: notice.failureText, tint: PtTheme.warning)
+                }
+                if notice.showsSwitch {
+                    NoteLine(symbol: "info.circle", text: notice.switchText)
                 }
             }
         }
@@ -192,7 +227,7 @@ struct MainContent: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
             : AnyLayout(HStackLayout(spacing: 20))
         return layout {
-            TemperatureRing(current: state.current, target: state.target)
+            TemperatureRing(current: state.current, target: state.target, isLive: state.isLive)
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(mainText("Mål"))
@@ -202,9 +237,9 @@ struct MainContent: View {
                         .font(.system(.title2, design: .rounded, weight: .semibold))
                         .monospacedDigit()
                 }
-                Text(state.statusLine?.title ?? mainText("Henter status…"))
+                Text(state.statusLine?.title ?? state.link.placeholder)
                     .font(.subheadline)
-                    .foregroundStyle(state.statusLine?.tint ?? .secondary)
+                    .foregroundStyle(state.isLive ? (state.statusLine?.tint ?? .secondary) : .secondary)
             }
             .accessibilityElement(children: .combine)
         }
@@ -259,13 +294,14 @@ struct MainContent: View {
 
     private var modeCard: some View {
         GlassCard(title: mainText("Modus")) {
-            Picker(selection: modeBinding) {
-                Text(verbatim: "ECO").tag(Optional(CoolingMode.eco))
-                Text(verbatim: "MAX").tag(Optional(CoolingMode.max))
-            } label: {
-                Text(mainText("Modus"))
-            }
-            .pickerStyle(.segmented)
+            ChoicePicker(
+                title: mainText("Modus"),
+                options: [
+                    ChoicePicker<CoolingMode>.Option(value: CoolingMode.eco, label: Text(verbatim: "ECO")),
+                    ChoicePicker<CoolingMode>.Option(value: CoolingMode.max, label: Text(verbatim: "MAX")),
+                ],
+                selection: modeBinding
+            )
             .disabled(!state.controlsEnabled || state.mode == nil)
             if let mode = state.mode {
                 Text(mode == .eco
@@ -279,14 +315,13 @@ struct MainContent: View {
 
     private var protectionCard: some View {
         GlassCard(title: mainText("Batterivern")) {
-            Picker(selection: protectionBinding) {
-                ForEach([BatteryProtection.low, .medium, .high], id: \.rawValue) { level in
-                    Text(level.title).tag(Optional(level))
-                }
-            } label: {
-                Text(mainText("Batterivern"))
-            }
-            .pickerStyle(.segmented)
+            ChoicePicker(
+                title: mainText("Batterivern"),
+                options: [BatteryProtection.low, .medium, .high].map {
+                    ChoicePicker<BatteryProtection>.Option(value: $0, label: Text($0.title))
+                },
+                selection: protectionBinding
+            )
             .disabled(!state.controlsEnabled || state.protection == nil)
             Text(mainText("Slår av boksen før bilbatteriet blir for lavt."))
                 .font(.caption)
@@ -331,33 +366,39 @@ private extension MainState {
     }
 }
 
-#Preview("Cooling down") {
-    MainContent(state: .sample(), actions: MainActions())
+private struct MainPreview: View {
+    let state: MainState
+
+    var body: some View {
+        ZStack {
+            PtBackdrop()
+            MainContent(state: state, actions: MainActions())
+        }
+        .preferredColorScheme(.dark)
+    }
 }
 
-#Preview("Holding, unverified") {
-    MainContent(state: .sample(current: 2, control: .unverified), actions: MainActions())
-}
-
+#Preview("Cooling down") { MainPreview(state: .sample()) }
+#Preview("Holding, unverified") { MainPreview(state: .sample(current: 2, control: .unverified)) }
 #Preview("Read-only") {
-    MainContent(
-        state: .sample(control: .readOnly, readOnlyReason: .unconfirmed),
-        actions: MainActions()
-    )
+    MainPreview(state: .sample(control: .readOnly, readOnlyReason: .unconfirmed))
 }
-
 #Preview("Sending, side effect") {
-    MainContent(state: .sample(isSending: true, notice: .switchedToMax), actions: MainActions())
+    MainPreview(state: .sample(isSending: true, notice: .switchedToMax))
 }
-
+#Preview("Failed after switch") { MainPreview(state: .sample(notice: .failedAfterSwitchToMax)) }
 #Preview("No status yet") {
-    MainContent(
-        state: .sample(current: nil, target: nil, mode: nil, protection: nil, link: .connecting, control: .unverified),
-        actions: MainActions()
-    )
+    MainPreview(state: .sample(
+        current: nil, target: nil, mode: nil, protection: nil, link: .connecting, control: .unverified
+    ))
 }
-
+#Preview("Busy, no status") {
+    MainPreview(state: .sample(current: nil, target: nil, mode: nil, protection: nil, link: .busy, control: .unverified))
+}
+#Preview("No permission") {
+    MainPreview(state: .sample(current: nil, target: nil, mode: nil, protection: nil, link: .unauthorized, control: .unverified))
+}
+#Preview("Link lost, stale status") { MainPreview(state: .sample(link: .disconnected)) }
 #Preview("Busy, large text") {
-    MainContent(state: .sample(link: .busy), actions: MainActions())
-        .dynamicTypeSize(.accessibility2)
+    MainPreview(state: .sample(link: .busy)).dynamicTypeSize(.accessibility2)
 }

@@ -5,6 +5,8 @@ import SwiftUI
 struct TemperatureRing: View {
     let current: Int?
     let target: Int?
+    /// `false` while the link is down: the numbers are the last ones the box sent.
+    var isLive = true
 
     @ScaledMetric(relativeTo: .largeTitle) private var diameter: CGFloat = 128
     @ScaledMetric(relativeTo: .largeTitle) private var lineWidth: CGFloat = 12
@@ -17,7 +19,7 @@ struct TemperatureRing: View {
                 .stroke(Color.white.opacity(0.10), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: current == nil ? 0 : fraction)
-                .stroke(MainPalette.blue, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(isLive ? PtTheme.accent : Color.secondary, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.smooth, value: fraction)
             VStack(spacing: 0) {
@@ -47,8 +49,9 @@ struct TemperatureRing: View {
 }
 
 #Preview("Ring") {
-    TemperatureRing(current: 3, target: 2)
-        .padding()
-        .background(MainPalette.background)
-        .preferredColorScheme(.dark)
+    ZStack {
+        PtBackdrop()
+        TemperatureRing(current: 3, target: 2)
+    }
+    .preferredColorScheme(.dark)
 }

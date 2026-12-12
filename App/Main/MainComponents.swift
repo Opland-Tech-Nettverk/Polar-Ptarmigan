@@ -52,6 +52,55 @@ struct ConnectionBadge: View {
     }
 }
 
+/// Explains a link problem (busy box, Bluetooth off, no permission) with advice
+/// and, where there is one, the button that fixes it.
+struct LinkProblemCard: View {
+    let reason: DisabledReason
+    let openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: reason.symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(PtTheme.warning)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let headline = reason.headline {
+                        Text(headline)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    Text(reason.explanation)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    if let hint = reason.hint {
+                        Text(hint)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 2)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            if reason == .unauthorized {
+                Button(action: openSettings) {
+                    Text(sharedText("Åpne Innstillinger"))
+                        .foregroundStyle(PtTheme.onAccent)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
+}
+
 /// The three quick-pick temperatures.
 struct PresetChips: View {
     let presets: [Preset]
@@ -88,18 +137,52 @@ struct PresetChips: View {
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? MainPalette.blue.opacity(0.30) : Color.white.opacity(0.06))
+                    .fill(isSelected ? PtTheme.accent.opacity(0.30) : Color.white.opacity(0.06))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(isSelected ? MainPalette.blue.opacity(0.9) : Color.white.opacity(0.14), lineWidth: 1)
+                    .strokeBorder(isSelected ? PtTheme.accent.opacity(0.9) : Color.white.opacity(0.14), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.45)
         .accessibilityLabel(Text(verbatim: "\(preset.name), \(spokenDegrees(preset.targetC))"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A choice between a few values: segmented, or a menu at accessibility text
+/// sizes where the segments would truncate.
+struct ChoicePicker<Value: Hashable>: View {
+    struct Option {
+        let value: Value
+        let label: Text
+    }
+
+    let title: LocalizedStringResource
+    let options: [Option]
+    let selection: Binding<Value?>
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            picker.pickerStyle(.menu)
+        } else {
+            picker.pickerStyle(.segmented)
+        }
+    }
+
+    private var picker: some View {
+        Picker(selection: selection) {
+            ForEach(options.indices, id: \.self) { index in
+                options[index].label.tag(Optional(options[index].value))
+            }
+        } label: {
+            Text(title)
+        }
     }
 }
 

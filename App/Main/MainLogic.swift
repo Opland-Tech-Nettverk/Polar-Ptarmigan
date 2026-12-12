@@ -42,9 +42,22 @@ enum LinkBadge: Equatable {
 
 /// Why the controls are switched off, if they are.
 enum DisabledReason: Equatable {
+    /// The link itself is the problem: shown as a card of its own.
+    case busy
+    case bluetoothOff
+    case unauthorized
     case readOnlyUnconfirmed
     case readOnlyNoChannel
+    /// Connecting or reconnecting; a short note is enough.
     case notConnected
+
+    /// Needs a card with a headline and advice, not only a line of text.
+    var isLinkProblem: Bool {
+        switch self {
+        case .busy, .bluetoothOff, .unauthorized: true
+        default: false
+        }
+    }
 }
 
 /// Everything the main screen draws, as plain values. The screen builds it from
@@ -68,13 +81,28 @@ struct MainState: Equatable {
         return StatusLine(current: current, target: target)
     }
 
+    /// Why the controls are off. Does not depend on having a status: with the box
+    /// busy, Bluetooth off or no permission there never is one.
     var disabledReason: DisabledReason? {
+        if let problem = Self.problem(for: link) { return problem }
         if control == .readOnly {
             return readOnlyReason == .noCommandCharacteristic ? .readOnlyNoChannel : .readOnlyUnconfirmed
         }
-        if link != .connected, hasStatus { return .notConnected }
-        return nil
+        return link == .connected ? nil : .notConnected
     }
+
+    /// The link states that stop the whole screen and need explaining.
+    static func problem(for link: LinkBadge) -> DisabledReason? {
+        switch link {
+        case .busy: .busy
+        case .bluetoothOff: .bluetoothOff
+        case .unauthorized: .unauthorized
+        case .connected, .connecting, .disconnected: nil
+        }
+    }
+
+    /// The numbers on screen are the box's own and current.
+    var isLive: Bool { link == .connected }
 
     var controlsEnabled: Bool { hasStatus && disabledReason == nil }
 }

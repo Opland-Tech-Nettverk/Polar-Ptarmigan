@@ -35,17 +35,6 @@
         }
       }
     },
-    "Bluetooth er av" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bluetooth er av"
-          }
-        }
-      }
-    },
     "Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -123,17 +112,6 @@
         }
       }
     },
-    "Ingen Bluetooth-tilgang" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen Bluetooth-tilgang"
-          }
-        }
-      }
-    },
     "Innstillinger" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -189,17 +167,6 @@
         }
       }
     },
-    "Kobler til…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kobler til…"
-          }
-        }
-      }
-    },
     "Kommandoen ble ikke bekreftet. Prøv igjen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -218,6 +185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lav"
+          }
+        }
+      }
+    },
+    "Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen."
           }
         }
       }
@@ -273,17 +251,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nå %@, mål %@"
-          }
-        }
-      }
-    },
-    "Opptatt eller utenfor rekkevidde" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Opptatt eller utenfor rekkevidde"
           }
         }
       }
@@ -361,17 +328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Styring ikke bekreftet ennå"
-          }
-        }
-      }
-    },
-    "Tilkoblet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tilkoblet"
           }
         }
       }

@@ -35,7 +35,7 @@ final class PresetStore {
         }
         set {
             withMutation(keyPath: \.presets) {
-                stored = newValue
+                stored = newValue.map(Self.clamped)
                 save()
             }
         }
@@ -47,10 +47,17 @@ final class PresetStore {
         self.defaults = defaults
         if let data = defaults.data(forKey: Self.defaultsKey),
             let decoded = try? JSONDecoder().decode([Preset].self, from: data) {
-            stored = decoded
+            stored = decoded.map(Self.clamped)
         } else {
             stored = Self.defaultPresets
         }
+    }
+
+    /// A stored value outside the box's range (hand-edited or damaged) is pulled inside it.
+    private nonisolated static func clamped(_ preset: Preset) -> Preset {
+        var copy = preset
+        copy.targetC = MainMetrics.clamped(preset.targetC)
+        return copy
     }
 
     /// Puts the three standard presets back.

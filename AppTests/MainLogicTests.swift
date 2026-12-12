@@ -37,6 +37,45 @@ struct MainLogicTests {
         #expect(LinkBadge(.unauthorized) == .unauthorized)
     }
 
+    @Test func linkProblemsExplainThemselvesWithoutAStatus() {
+        let busy = state(link: .busy, control: .unverified, current: nil)
+        #expect(busy.disabledReason == .busy)
+        #expect(busy.disabledReason?.isLinkProblem == true)
+        #expect(busy.disabledReason?.hint != nil)
+        #expect(!busy.controlsEnabled)
+
+        #expect(state(link: .bluetoothOff, control: .unverified, current: nil).disabledReason == .bluetoothOff)
+        #expect(state(link: .unauthorized, control: .unverified, current: nil).disabledReason == .unauthorized)
+    }
+
+    @Test func linkProblemsWinOverReadOnlyAndKeepAnyStatus() {
+        let both = state(link: .busy, control: .readOnly, reason: .unconfirmed)
+        #expect(both.disabledReason == .busy)
+        #expect(both.hasStatus)
+        #expect(!both.isLive)
+    }
+
+    @Test func linkProblemCardsCarryTheirAdvice() {
+        #expect(DisabledReason.unauthorized.headline != nil)
+        #expect(DisabledReason.busy.hint != nil)
+        #expect(DisabledReason.bluetoothOff.hint == nil)
+        #expect(DisabledReason.readOnlyUnconfirmed.headline == nil)
+        #expect(DisabledReason.notConnected.isLinkProblem == false)
+    }
+
+    @Test func connectingWithoutAStatusIsNotAProblem() {
+        let connecting = state(link: .connecting, control: .unverified, current: nil)
+        #expect(connecting.disabledReason == .notConnected)
+        #expect(connecting.disabledReason?.isLinkProblem == false)
+        #expect(MainState.problem(for: .connecting) == nil)
+    }
+
+    @Test func unverifiedControlIsStillUsable() {
+        let unverified = state(control: .unverified)
+        #expect(unverified.disabledReason == nil)
+        #expect(unverified.controlsEnabled)
+    }
+
     private func state(
         link: LinkBadge = .connected,
         control: ControlState = .verified,
@@ -71,7 +110,7 @@ struct MainLogicTests {
     }
 
     @Test func noStatusMeansPlaceholdersNotZeros() {
-        let empty = state(link: .connecting, control: .unverified, current: nil)
+        let empty = state(link: .connected, control: .unverified, current: nil)
         #expect(!empty.hasStatus)
         #expect(empty.statusLine == nil)
         #expect(!empty.controlsEnabled)
