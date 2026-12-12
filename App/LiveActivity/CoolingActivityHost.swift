@@ -34,7 +34,8 @@ final class ActivityKitHost: CoolingActivityHost {
         let running = Activity<CoolingAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
         guard let first = running.first else { return nil }
         for extra in running.dropFirst() {
-            Task { await extra.end(nil, dismissalPolicy: .immediate) }
+            let box = ActivityBox(activity: extra)
+            Task { await box.activity.end(nil, dismissalPolicy: .immediate) }
         }
         activity = first
         watch(first)
@@ -54,7 +55,8 @@ final class ActivityKitHost: CoolingActivityHost {
     func update(_ content: CoolingAttributes.ContentState) {
         guard let activity else { return }
         let stale = Self.staleDate()
-        enqueue { await activity.update(ActivityContent(state: content, staleDate: stale)) }
+        let box = ActivityBox(activity: activity)
+        enqueue { await box.activity.update(ActivityContent(state: content, staleDate: stale)) }
     }
 
     func end(_ content: CoolingAttributes.ContentState, dismissal: CoolingDismissal) {
@@ -62,10 +64,11 @@ final class ActivityKitHost: CoolingActivityHost {
         // Let go of it now: a new activity may be requested before this one has finished ending.
         self.activity = nil
         watcher?.cancel()
+        let box = ActivityBox(activity: activity)
         let dismissAt = Date().addingTimeInterval(TimeInterval(minutes(of: dismissal) * 60))
         enqueue {
             let policy: ActivityUIDismissalPolicy = dismissal == .immediate ? .immediate : .after(dismissAt)
-            await activity.end(ActivityContent(state: content, staleDate: nil), dismissalPolicy: policy)
+            await box.activity.end(ActivityContent(state: content, staleDate: nil), dismissalPolicy: policy)
         }
     }
 
@@ -89,8 +92,9 @@ final class ActivityKitHost: CoolingActivityHost {
     private func watch(_ activity: Activity<CoolingAttributes>) {
         watcher?.cancel()
         let id = activity.id
+        let box = ActivityBox(activity: activity)
         watcher = Task { @MainActor [weak self] in
-            for await state in activity.activityStateUpdates {
+            for await state in box.activity.activityStateUpdates {
                 guard state == .ended || state == .dismissed else { continue }
                 // An activity this app has already let go of ending is not news.
                 if self?.activity?.id == id {
@@ -101,4 +105,10 @@ final class ActivityKitHost: CoolingActivityHost {
             }
         }
     }
+}
+
+/// ActivityKit's `Activity` is not marked `Sendable`, but its methods are meant to be called
+/// from any context, so this carries it into the tasks that update and end it.
+private struct ActivityBox: @unchecked Sendable {
+    let activity: Activity<CoolingAttributes>
 }
