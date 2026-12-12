@@ -89,6 +89,28 @@
         }
       }
     },
+    "Boksen bekreftet ikke endringen. Sjekk modusen på boksen. Hvis den ikke endret seg, stemmer trolig ikke MAC-adressen fra navnet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen bekreftet ikke endringen. Sjekk modusen på boksen. Hvis den ikke endret seg, stemmer trolig ikke MAC-adressen fra navnet."
+          }
+        }
+      }
+    },
+    "Boksen har ingen kanal for kommandoer, så ingenting ble sendt. Feilen er ikke MAC-adressen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen har ingen kanal for kommandoer, så ingenting ble sendt. Feilen er ikke MAC-adressen."
+          }
+        }
+      }
+    },
     "Boksen har ingen kanal for kommandoer. Da hjelper det ikke å teste MAC-adressen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -100,24 +122,13 @@
         }
       }
     },
-    "Boksen kom ikke tilbake til opprinnelig modus. Sett modus tilbake selv i hovedvisningen." : {
+    "Boksen kan stå i %@. Sjekk modusen på boksen og sett den tilbake om nødvendig." : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Boksen kom ikke tilbake til opprinnelig modus. Sett modus tilbake selv i hovedvisningen."
-          }
-        }
-      }
-    },
-    "Boksen svarte ikke på kommandoen. MAC-adressen fra navnet ser ikke ut til å stemme." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Boksen svarte ikke på kommandoen. MAC-adressen fra navnet ser ikke ut til å stemme."
+            "value" : "Boksen kan stå i %@. Sjekk modusen på boksen og sett den tilbake om nødvendig."
           }
         }
       }
@@ -173,6 +184,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diagnostikk"
+          }
+        }
+      }
+    },
+    "En annen test pågår." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En annen test pågår."
           }
         }
       }
@@ -309,6 +331,17 @@
         }
       }
     },
+    "Satt tilbake til %@ … bekreftet (sent) ✓" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satt tilbake til %@ … bekreftet (sent) ✓"
+          }
+        }
+      }
+    },
     "Satt tilbake til %@ … bekreftet ✓" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +360,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Satt tilbake til %@ … ikke bekreftet ✗"
+          }
+        }
+      }
+    },
+    "Sendte %@ … bekreftet (sent) ✓" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendte %@ … bekreftet (sent) ✓"
           }
         }
       }
@@ -415,6 +459,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test styring"
+          }
+        }
+      }
+    },
+    "Testen kan ikke avgjøres: boksen sender ikke statusendringer, så en endring kan ha blitt oversett. Sjekk modusen på boksen og prøv igjen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testen kan ikke avgjøres: boksen sender ikke statusendringer, så en endring kan ha blitt oversett. Sjekk modusen på boksen og prøv igjen."
           }
         }
       }

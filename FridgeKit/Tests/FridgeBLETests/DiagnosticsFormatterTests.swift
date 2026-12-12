@@ -53,12 +53,54 @@ private func entry(
         let tokens = masked.split(separator: " ").map(String.init)
         #expect(tokens.count == frame.count)
         // 68 08 05 03, then six address bytes (each XOR-ed with 05): four masked, two shown.
+        // The checksum is masked too, then the end byte.
         #expect(Array(tokens[0...3]) == ["68", "08", "05", "03"])
         #expect(Array(tokens[4...7]) == ["••", "••", "••", "••"])
         #expect(Array(tokens[8...9]) == ["4B", "5A"])
+        #expect(Array(tokens[10...11]) == ["••", "16"])
         #expect(!masked.contains("0F 1E"))
         // Anything else is shown as received.
         #expect(DiagnosticsFormatter.maskedHex(of: entry(.incoming, frame)) == DiagnosticsFormatter.hex(frame))
+    }
+
+    @Test func everyCommandFrameHidesTheSameAddressBytes() {
+        let mac = syntheticMac()
+        let commands: [FridgeCommand] = [.setTemperature(-5), .setProtection(.high), .setMode(.eco, legacy: true)]
+        for command in commands {
+            let frame = command.frame(mac: mac).encode()
+            let tokens = DiagnosticsFormatter.maskedHex(of: entry(.outgoing, frame)).split(separator: " ").map(String.init)
+            let commandByte = frame[2]
+            let addressStart = frame.count - 2 - MacAddress.byteCount
+            #expect(tokens.count == frame.count)
+            #expect(Array(tokens[..<addressStart]) == frame[..<addressStart].map { DiagnosticsFormatter.hex([$0]) })
+            #expect(Array(tokens[addressStart..<(addressStart + 4)]) == Array(repeating: "••", count: 4))
+            #expect(Array(tokens[(addressStart + 4)..<(addressStart + 6)]) == mac.bytes.suffix(2).map {
+                DiagnosticsFormatter.hex([$0 ^ commandByte])
+            })
+            #expect(tokens[frame.count - 2] == "••")
+            #expect(tokens[frame.count - 1] == "16")
+        }
+    }
+
+    @Test func framesThatAreNotOurCommandsAreShownAsTheyAre() {
+        // A command byte outside 03...05 is not one of ours, so nothing is masked.
+        let other: [UInt8] = [0x68, 0x07, 0x06, 1, 2, 3, 4, 5, 6, 0x00, 0x16]
+        #expect(DiagnosticsFormatter.maskedHex(of: entry(.outgoing, other)) == DiagnosticsFormatter.hex(other))
+        // Truncated bytes cannot be told apart from a frame, so they are shown as they are.
+        #expect(DiagnosticsFormatter.maskedHex(of: entry(.outgoing, [0x68, 0x05, 0x05])) == "68 05 05")
+    }
+
+    @Test func scrubFindsOtherWritingsOfTheAddress() {
+        let mac = syntheticMac()
+        for text in ["0a:1b:2c:3d:4e:5f", "0A-1B-2C-3D-4E-5F", "0a 1b 2c 3d 4e 5f", "0A1B2C3D4E5F"] {
+            #expect(DiagnosticsFormatter.scrub("failed for \(text)", mac: mac, name: nil) == "failed for …4E5F")
+        }
+    }
+
+    @Test func timeFollowsTheTimeZone() {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(DiagnosticsFormatter.time(date, timeZone: TimeZone(secondsFromGMT: 19_800)!) == "13:30:00")
+        #expect(DiagnosticsFormatter.time(date, timeZone: TimeZone(secondsFromGMT: -9 * 3_600)!) == "23:00:00")
     }
 
     @Test func scrubReplacesAddressAndName() {

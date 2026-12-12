@@ -71,17 +71,60 @@ enum DiagnosticsLabels {
             String(localized: "Venter på første status fra boksen.", table: "Diagnostics")
         case .noModeInStatus:
             String(localized: "Statusen fra denne boksen viser ikke modus, så testen kan ikke bekreftes.", table: "Diagnostics")
+        case .busy:
+            String(localized: "En annen test pågår.", table: "Diagnostics")
         }
     }
 
     static func step(_ step: ControlTest.Step) -> String {
         let mode = mode(step.mode)
-        switch (step.kind, step.confirmed) {
-        case (.sent, true): return String(localized: "Sendte \(mode) … bekreftet ✓", table: "Diagnostics")
-        case (.sent, false): return String(localized: "Sendte \(mode) … ikke bekreftet ✗", table: "Diagnostics")
-        case (.restored, true): return String(localized: "Satt tilbake til \(mode) … bekreftet ✓", table: "Diagnostics")
-        case (.restored, false):
+        switch (step.kind, step.result) {
+        case (.sent, .confirmed): return String(localized: "Sendte \(mode) … bekreftet ✓", table: "Diagnostics")
+        case (.sent, .confirmedLate):
+            return String(localized: "Sendte \(mode) … bekreftet (sent) ✓", table: "Diagnostics")
+        case (.sent, .notConfirmed): return String(localized: "Sendte \(mode) … ikke bekreftet ✗", table: "Diagnostics")
+        case (.restored, .confirmed):
+            return String(localized: "Satt tilbake til \(mode) … bekreftet ✓", table: "Diagnostics")
+        case (.restored, .confirmedLate):
+            return String(localized: "Satt tilbake til \(mode) … bekreftet (sent) ✓", table: "Diagnostics")
+        case (.restored, .notConfirmed):
             return String(localized: "Satt tilbake til \(mode) … ikke bekreftet ✗", table: "Diagnostics")
         }
+    }
+
+    /// The step without the ✓ and ✗ marks, which VoiceOver would read as symbol names.
+    static func spokenStep(_ step: ControlTest.Step) -> String {
+        self.step(step).replacingOccurrences(of: " ✓", with: "").replacingOccurrences(of: " ✗", with: "")
+    }
+
+    static func outcome(_ outcome: ControlTest.Outcome) -> String {
+        switch outcome {
+        case .confirmed:
+            String(localized: "Styring bekreftet – MAC-adressen er riktig", table: "Diagnostics")
+        case .notConfirmed:
+            String(
+                localized:
+                    "Boksen bekreftet ikke endringen. Sjekk modusen på boksen. Hvis den ikke endret seg, stemmer trolig ikke MAC-adressen fra navnet.",
+                table: "Diagnostics")
+        case .inconclusive:
+            String(
+                localized:
+                    "Testen kan ikke avgjøres: boksen sender ikke statusendringer, så en endring kan ha blitt oversett. Sjekk modusen på boksen og prøv igjen.",
+                table: "Diagnostics")
+        case .interrupted:
+            String(localized: "Forbindelsen ble brutt under testen. Prøv igjen når boksen er tilkoblet.", table: "Diagnostics")
+        case .noCommandCharacteristic:
+            String(
+                localized: "Boksen har ingen kanal for kommandoer, så ingenting ble sendt. Feilen er ikke MAC-adressen.",
+                table: "Diagnostics")
+        }
+    }
+
+    /// Shown whenever the box may have been left in another mode than it started in.
+    static func leftInMode(_ mode: CoolingMode) -> String {
+        let name = self.mode(mode)
+        return String(
+            localized: "Boksen kan stå i \(name). Sjekk modusen på boksen og sett den tilbake om nødvendig.",
+            table: "Diagnostics")
     }
 }

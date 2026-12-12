@@ -1,6 +1,7 @@
 import FridgeBLE
 import FridgeProtocol
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Hidden diagnostics page: connection facts, the in-app control test and the frame log.
 ///
@@ -20,12 +21,11 @@ struct DiagnosticsView: View {
         ZStack {
             DiagnosticsBackground()
             ScrollView {
-                GlassEffectContainer(spacing: 16) {
-                    VStack(spacing: 16) {
-                        headerCard
-                        testCard
-                        logCard
-                    }
+                // Plain cards that never morph into each other, so no glass container.
+                VStack(spacing: 16) {
+                    headerCard
+                    testCard
+                    logCard
                 }
                 .padding(16)
             }
@@ -33,6 +33,10 @@ struct DiagnosticsView: View {
         .navigationTitle(Text("Diagnostikk", tableName: "Diagnostics"))
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(.dark)
+        .onChange(of: test.outcome) { _, outcome in
+            guard let outcome else { return }
+            AccessibilityNotification.Announcement(DiagnosticsLabels.outcome(outcome)).post()
+        }
     }
 
     // MARK: Header
@@ -104,6 +108,7 @@ struct DiagnosticsView: View {
                     ForEach(test.steps) { step in
                         Text(DiagnosticsLabels.step(step))
                             .font(.subheadline.monospacedDigit())
+                            .accessibilityLabel(DiagnosticsLabels.spokenStep(step))
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -112,54 +117,50 @@ struct DiagnosticsView: View {
             if let outcome = test.outcome {
                 outcomeView(outcome)
             }
+            if let mode = test.possiblyLeftIn, !test.isRunning {
+                Label {
+                    Text(DiagnosticsLabels.leftInMode(mode))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.footnote)
+                .foregroundStyle(.orange)
+            }
         }
         .modifier(DiagnosticsCard())
     }
 
     @ViewBuilder
     private func outcomeView(_ outcome: ControlTest.Outcome) -> some View {
-        switch outcome {
-        case .confirmed:
-            VStack(alignment: .leading, spacing: 6) {
-                Label {
-                    Text("Styring bekreftet – MAC-adressen er riktig", tableName: "Diagnostics")
-                } icon: {
-                    Image(systemName: "checkmark.circle.fill")
-                }
-                .foregroundStyle(.green)
-                .font(.subheadline.weight(.semibold))
-                if test.steps.last?.kind == .restored, test.steps.last?.confirmed == false {
-                    Text(
-                        "Boksen kom ikke tilbake til opprinnelig modus. Sett modus tilbake selv i hovedvisningen.",
-                        tableName: "Diagnostics"
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-                }
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(DiagnosticsLabels.outcome(outcome))
+            } icon: {
+                Image(systemName: outcomeSymbol(outcome))
             }
-        case .notConfirmed:
-            VStack(alignment: .leading, spacing: 6) {
-                Label {
-                    Text(
-                        "Boksen svarte ikke på kommandoen. MAC-adressen fra navnet ser ikke ut til å stemme.",
-                        tableName: "Diagnostics")
-                } icon: {
-                    Image(systemName: "xmark.circle.fill")
-                }
-                .foregroundStyle(.red)
-                .font(.subheadline.weight(.semibold))
+            .foregroundStyle(outcomeColor(outcome))
+            .font(.subheadline.weight(.semibold))
+            if outcome == .notConfirmed || outcome == .inconclusive {
                 Text("Trykk «Del logg» under og send loggen, så kan feilen finnes.", tableName: "Diagnostics")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-        case .interrupted:
-            Label {
-                Text("Forbindelsen ble brutt under testen. Prøv igjen når boksen er tilkoblet.", tableName: "Diagnostics")
-            } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
-            }
-            .foregroundStyle(.orange)
-            .font(.subheadline.weight(.semibold))
+        }
+    }
+
+    private func outcomeSymbol(_ outcome: ControlTest.Outcome) -> String {
+        switch outcome {
+        case .confirmed: "checkmark.circle.fill"
+        case .notConfirmed: "xmark.circle.fill"
+        case .inconclusive, .interrupted, .noCommandCharacteristic: "exclamationmark.triangle.fill"
+        }
+    }
+
+    private func outcomeColor(_ outcome: ControlTest.Outcome) -> Color {
+        switch outcome {
+        case .confirmed: .green
+        case .notConfirmed: .red
+        case .inconclusive, .interrupted, .noCommandCharacteristic: .orange
         }
     }
 
@@ -172,8 +173,8 @@ struct DiagnosticsView: View {
                     .font(.headline)
                 Spacer()
                 ShareLink(
-                    item: exportText,
-                    subject: Text("Ptarmigan diagnostikklogg", tableName: "Diagnostics")
+                    item: logExport,
+                    preview: SharePreview(String(localized: "Ptarmigan diagnostikklogg", table: "Diagnostics"))
                 ) {
                     Label {
                         Text("Del logg", tableName: "Diagnostics")
@@ -198,15 +199,15 @@ struct DiagnosticsView: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
 
-            let entries = Array(connection.log.suffix(FridgeConnection.logLimit).reversed())
-            if entries.isEmpty {
+            let rows = logRows
+            if rows.isEmpty {
                 Text("Ingen oppføringer ennå.", tableName: "Diagnostics")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                        LogRow(entry: entry)
+                    ForEach(rows) { row in
+                        LogRow(entry: row.entry)
                     }
                 }
             }
@@ -214,18 +215,35 @@ struct DiagnosticsView: View {
         .modifier(DiagnosticsCard())
     }
 
-    private var exportText: String {
-        DiagnosticsFormatter.exportText(
-            appVersion: Self.appVersion,
-            state: connection.state,
-            status: connection.status,
-            control: connection.control,
-            readOnlyReason: connection.readOnlyReason,
-            boxName: connection.savedFridge?.name,
-            mac: connection.savedFridge?.mac,
-            entries: connection.log,
-            includeFullAddress: includeFullAddress
-        )
+    private struct IdentifiedEntry: Identifiable {
+        let id: Int
+        let entry: LogEntry
+    }
+
+    /// The last entries, newest first. Each keeps its number when older ones are dropped.
+    private var logRows: [IdentifiedEntry] {
+        let log = connection.log.suffix(FridgeConnection.logLimit)
+        let first = connection.logTotal - log.count
+        return log.enumerated().reversed().map { IdentifiedEntry(id: first + $0.offset, entry: $0.element) }
+    }
+
+    /// The text is built when the user shares, not on every redraw.
+    private var logExport: LogExport {
+        let connection = connection
+        let includeFullAddress = includeFullAddress
+        return LogExport {
+            DiagnosticsFormatter.exportText(
+                appVersion: Self.appVersion,
+                state: connection.state,
+                status: connection.status,
+                control: connection.control,
+                readOnlyReason: connection.readOnlyReason,
+                boxName: connection.savedFridge?.name,
+                mac: connection.savedFridge?.mac,
+                entries: connection.log,
+                includeFullAddress: includeFullAddress
+            )
+        }
     }
 
     static var appVersion: String {
@@ -233,6 +251,20 @@ struct DiagnosticsView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
         return "\(version) (\(build))"
+    }
+}
+
+// MARK: Export
+
+/// The shared log as a text file, rendered only when it is actually shared.
+private struct LogExport: Transferable {
+    let makeText: @MainActor @Sendable () -> String
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .plainText) { export in
+            await MainActor.run { Data(export.makeText().utf8) }
+        }
+        .suggestedFileName("ptarmigan-diagnostics.txt")
     }
 }
 

@@ -44,23 +44,28 @@ public enum DiagnosticsFormatter {
         return name
     }
 
-    /// `HH:mm:ss` in `timeZone`.
+    /// `HH:mm:ss` in `timeZone`. Plain arithmetic, so it is cheap enough to call per log row.
     public static func time(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "HH:mm:ss"
-        return formatter.string(from: date)
+        let local = Int(date.timeIntervalSince1970.rounded(.down)) + timeZone.secondsFromGMT(for: date)
+        let secondOfDay = ((local % 86_400) + 86_400) % 86_400
+        let (hours, minutes, seconds) = (secondOfDay / 3_600, secondOfDay / 60 % 60, secondOfDay % 60)
+        return twoDigits(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+    }
+
+    private static func twoDigits(_ value: Int) -> String {
+        value < 10 ? "0\(value)" : "\(value)"
     }
 
     /// The hex of a log entry with the address bytes of an outgoing command frame masked.
     ///
     /// A command frame is `68 LEN CMD value… ADDR×6 CS 16`; the first four `ADDR`
-    /// bytes show as `••`. Other bytes are shown as they are.
+    /// bytes and `CS` show as `••` (the checksum would give away their sum). Other
+    /// bytes are shown as they are.
     public static func maskedHex(of entry: LogEntry) -> String {
         var tokens = entry.bytes.map(hexPair)
         if entry.direction == .outgoing, let range = addressRange(inOutgoing: entry.bytes) {
             for index in range.prefix(4) { tokens[index] = maskedByte }
+            tokens[range.upperBound] = maskedByte
         }
         return tokens.joined(separator: " ")
     }
@@ -74,14 +79,18 @@ public enum DiagnosticsFormatter {
     }
 
     /// `text` with the box's full address and full name replaced by their masked forms.
+    /// The address is also found written with `:`, `-` or a space between the bytes.
     public static func scrub(_ text: String, mac: MacAddress?, name: String?) -> String {
         var result = text
         if let name, !name.isEmpty {
             result = result.replacingOccurrences(of: name, with: maskedName(name), options: .caseInsensitive)
         }
         if let mac {
-            let full = mac.bytes.map(hexPair).joined()
-            result = result.replacingOccurrences(of: full, with: maskedMac(mac), options: .caseInsensitive)
+            let pairs = mac.bytes.map(hexPair)
+            for separator in ["", ":", "-", " "] {
+                result = result.replacingOccurrences(
+                    of: pairs.joined(separator: separator), with: maskedMac(mac), options: .caseInsensitive)
+            }
         }
         return result
     }
