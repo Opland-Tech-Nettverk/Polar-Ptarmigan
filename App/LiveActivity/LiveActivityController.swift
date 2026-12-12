@@ -76,7 +76,9 @@ final class LiveActivityController {
     /// The user changed the temperature or the mode in the app and the box confirmed it.
     /// Starts the activity if the box now has some way to go.
     func userChangedSetting() {
-        guard let status = connection.status, connection.state == .connected else { return }
+        // A running activity follows the connection on its own; the status that confirmed this
+        // change is taken there. Only a new one has to be started from here.
+        guard !planner.isActive, let status = connection.status, connection.state == .connected else { return }
         perform(planner.userChangedSetting(
             StatusReading(status),
             enabled: isEnabled,

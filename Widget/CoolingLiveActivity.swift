@@ -8,6 +8,8 @@ struct CoolingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CoolingAttributes.self) { context in
             CoolingLockScreenView(state: context.state, isStale: context.isStale)
+                // The card sits on a dark tint in every appearance, so its text is light in every one.
+                .environment(\.colorScheme, .dark)
                 .padding(16)
                 .activityBackgroundTint(PtTheme.background.opacity(0.55))
                 .activitySystemActionForegroundColor(PtTheme.accent)
@@ -27,6 +29,7 @@ struct CoolingLiveActivity: Widget {
                             .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
+                    .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 0) {
@@ -40,11 +43,13 @@ struct CoolingLiveActivity: Widget {
                             .foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
+                    .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     CoolingTitle(state: state)
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
+                        .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
@@ -59,6 +64,7 @@ struct CoolingLiveActivity: Widget {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     }
+                    .environment(\.colorScheme, .dark)
                 }
             } compactLeading: {
                 Image(systemName: state.isDone ? "checkmark.circle.fill" : "snowflake")

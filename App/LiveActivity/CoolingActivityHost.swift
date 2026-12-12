@@ -43,6 +43,11 @@ final class ActivityKitHost: CoolingActivityHost {
     }
 
     func request(_ attributes: CoolingAttributes, content: CoolingAttributes.ContentState) throws {
+        // A finished activity may still be waiting out its dismissal; never show two cards.
+        for old in Activity<CoolingAttributes>.activities where old.id != activity?.id {
+            let box = ActivityBox(activity: old)
+            enqueue { await box.activity.end(nil, dismissalPolicy: .immediate) }
+        }
         let started = try Activity.request(
             attributes: attributes,
             content: ActivityContent(state: content, staleDate: Self.staleDate()),

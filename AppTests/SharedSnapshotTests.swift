@@ -123,28 +123,40 @@ struct SnapshotPolicyTests {
         #expect(d == .init(write: true, reload: .now))
     }
 
-    @Test func aChangeOfTargetModeOrLinkGoesOutAtOnce() {
+    @Test func aChangeOfTargetOrModeGoesOutAtOnce() {
         #expect(decide(snapshot(target: 4), at: 1) == .init(write: true, reload: .now))
         #expect(decide(snapshot(mode: "MAX"), at: 1) == .init(write: true, reload: .now))
-        #expect(decide(snapshot(connected: false), at: 1) == .init(write: true, reload: .now))
     }
 
-    @Test func aNewTemperatureIsWrittenAtOnceButTheWidgetWaits() {
-        // Reloaded 60 seconds ago: the next reload is due in four minutes.
+    @Test func aChangeOfLinkIsCoalescedWithinHalfAMinute() {
+        // The last reload was a second ago: the flap waits for the rest of the half minute.
+        #expect(decide(snapshot(connected: false), at: 1) == .init(write: true, reload: .later(after: 29)))
+        // Half a minute on, it goes out at once.
+        #expect(decide(snapshot(connected: false), at: 30) == .init(write: true, reload: .now))
+        #expect(decide(snapshot(connected: false), lastReload: nil, at: 1) == .init(write: true, reload: .now))
+    }
+
+    @Test func aNewTemperatureIsWrittenAtOnceButTheWidgetWaitsFifteenMinutes() {
         let d = decide(snapshot(current: 6, updated: t0.addingTimeInterval(60)), at: 60)
-        #expect(d == .init(write: true, reload: .later(after: 240)))
+        #expect(d == .init(write: true, reload: .later(after: 840)))
     }
 
-    @Test func aNewTemperatureReloadsOnceTheIntervalHasPassed() {
-        let d = decide(snapshot(current: 6), at: 301)
-        #expect(d == .init(write: true, reload: .now))
+    @Test func aNewTemperatureReloadsOnceFifteenMinutesHavePassed() {
+        #expect(decide(snapshot(current: 6), at: 899).reload == .later(after: 1))
+        #expect(decide(snapshot(current: 6), at: 900) == .init(write: true, reload: .now))
     }
 
     @Test func aReportThatChangesNothingIsWrittenAtMostEveryMinute() {
         #expect(decide(snapshot(updated: t0.addingTimeInterval(10)), at: 10) == .init(write: false, reload: .none))
         #expect(decide(snapshot(updated: t0.addingTimeInterval(59)), at: 59) == .init(write: false, reload: .none))
-        let due = decide(snapshot(updated: t0.addingTimeInterval(60)), at: 60)
-        #expect(due.write)
+        #expect(decide(snapshot(updated: t0.addingTimeInterval(60)), at: 60).write)
+    }
+
+    @Test func aReportThatChangesNothingDoesNotReloadTheWidgetBeforeTwentyFiveMinutes() {
+        #expect(decide(snapshot(), lastWrite: t0, at: 120) == .init(write: true, reload: .none))
+        #expect(decide(snapshot(), lastWrite: t0.addingTimeInterval(1_450), at: 1_499) == .init(write: false, reload: .none))
+        // So the old look never shows for a box that is reporting.
+        #expect(decide(snapshot(), lastWrite: t0, at: 25 * 60) == .init(write: true, reload: .now))
     }
 
     @Test func neverWrittenMeansDue() {
@@ -186,6 +198,18 @@ struct SnapshotPublisherCoreTests {
         #expect(action == .write(expected, reload: .now))
     }
 
+    @Test func aFlappingLinkCostsOneReloadPerHalfMinute() {
+        var core = SnapshotPublisherCore()
+        _ = core.update(hasBox: true, connected: true, reading: reading(9), now: at(0))
+        _ = core.update(hasBox: true, connected: false, reading: nil, now: at(100))
+        let up = core.update(hasBox: true, connected: true, reading: nil, now: at(110))
+        guard case .write(_, let reload) = up else {
+            Issue.record("the link coming back should be written")
+            return
+        }
+        #expect(reload == .later(after: 20))
+    }
+
     @Test func aRestartStartsFromWhatWasStored() {
         let old = SharedSnapshot(currentC: 6, targetC: 2, mode: "MAX", updated: at(-3_000), connected: true)
         var core = SnapshotPublisherCore(stored: old)
@@ -196,15 +220,16 @@ struct SnapshotPublisherCoreTests {
         #expect(action == .write(expected, reload: .now))
     }
 
-    @Test func steadyReportsAreThrottled() {
+    @Test func steadyReportsAreWrittenEveryMinuteButDoNotReload() {
         var core = SnapshotPublisherCore()
         _ = core.update(hasBox: true, connected: true, reading: reading(9), now: at(0))
         #expect(core.update(hasBox: true, connected: true, reading: reading(9), now: at(20)) == .none)
         #expect(core.update(hasBox: true, connected: true, reading: reading(9), now: at(40)) == .none)
-        if case .write = core.update(hasBox: true, connected: true, reading: reading(9), now: at(61)) {
-        } else {
+        guard case .write(_, let reload) = core.update(hasBox: true, connected: true, reading: reading(9), now: at(61)) else {
             Issue.record("a report a minute later should be written")
+            return
         }
+        #expect(reload == .none)
     }
 
     @Test func aLateReloadIsCountedOnceDone() {
@@ -213,12 +238,12 @@ struct SnapshotPublisherCoreTests {
         let action = core.update(hasBox: true, connected: true, reading: reading(8), now: at(120))
         #expect(action == .write(
             SharedSnapshot(currentC: 8, targetC: 2, mode: "ECO", updated: at(120), connected: true),
-            reload: .later(after: 180)
+            reload: .later(after: 780)
         ))
-        core.reloaded(at: at(300))
-        let next = core.update(hasBox: true, connected: true, reading: reading(7), now: at(330))
+        core.reloaded(at: at(900))
+        let next = core.update(hasBox: true, connected: true, reading: reading(7), now: at(930))
         if case .write(_, let reload) = next {
-            #expect(reload == .later(after: 270))
+            #expect(reload == .later(after: 870))
         } else {
             Issue.record("a new temperature should be written")
         }
@@ -231,5 +256,20 @@ struct SnapshotPublisherCoreTests {
         #expect(core.update(hasBox: false, connected: false, reading: nil, now: at(20)) == .none)
         // The next box starts from nothing.
         #expect(core.stored == nil)
+    }
+}
+
+struct WidgetTimelineTiersTests {
+    @Test func hoursOldValuesAreAskedForOnlyEveryTwoHours() {
+        let plan = WidgetTimelinePlan.plan(age: 3 * 3_600)
+        #expect(plan.offsets == [0, 3_600, 7_200])
+        #expect(plan.refreshAfter == 2 * 3_600)
+    }
+
+    @Test func tiersChangeAtThirtyMinutesAndTwoHours() {
+        #expect(WidgetTimelinePlan.plan(age: 30 * 60).refreshAfter == 30 * 60)
+        #expect(WidgetTimelinePlan.plan(age: 30 * 60 + 1).refreshAfter == 60 * 60)
+        #expect(WidgetTimelinePlan.plan(age: 2 * 3_600).refreshAfter == 60 * 60)
+        #expect(WidgetTimelinePlan.plan(age: 2 * 3_600 + 1).refreshAfter == 2 * 3_600)
     }
 }

@@ -78,6 +78,42 @@ struct CoolingUpdateTests {
         #expect(planner.observe(reading(9), now: at(100)) == nil)
     }
 
+    @Test func aHeldBackReadingGoesOutOnTheNextTickWithoutFurtherNews() {
+        var planner = running()
+        // 10 seconds after the start: too soon, so it is kept.
+        #expect(planner.observe(reading(9), now: at(10)) == nil)
+        #expect(planner.tick(connected: true, now: at(20)) == nil)
+        let sent = planner.tick(connected: true, now: at(31))
+        #expect(sent == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
+        // Once sent, it is not sent again.
+        #expect(planner.tick(connected: true, now: at(60)) == nil)
+    }
+
+    @Test func theNewestHeldBackReadingWins() {
+        var planner = running()
+        #expect(planner.observe(reading(9), now: at(10)) == nil)
+        #expect(planner.observe(reading(8), now: at(15)) == nil)
+        let sent = planner.tick(connected: false, now: at(31))
+        #expect(sent == .update(State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
+    }
+
+    @Test func aHeldBackReadingThatIsOverTakenByTheShownOneIsDropped() {
+        var planner = running()
+        #expect(planner.observe(reading(9), now: at(10)) == nil)
+        // Back to what is on the lock screen already: nothing is owed.
+        #expect(planner.observe(reading(10), now: at(20)) == nil)
+        #expect(planner.tick(connected: true, now: at(40)) == nil)
+    }
+
+    @Test func aSteadyStreamOfStatusesRefreshesTheActivityAfterTenMinutes() {
+        var planner = running()
+        #expect(planner.observe(reading(10), now: at(599)) == nil)
+        let shown = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")
+        #expect(planner.observe(reading(10), now: at(600)) == .update(shown))
+        // Counted from that refresh.
+        #expect(planner.observe(reading(10), now: at(900)) == nil)
+    }
+
     @Test func aNewModeOrTargetIsSentAtOnce() {
         var planner = running()
         let mode = planner.observe(reading(10, mode: "ECO"), now: at(2))

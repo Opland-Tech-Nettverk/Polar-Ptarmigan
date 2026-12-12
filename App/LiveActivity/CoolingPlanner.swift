@@ -38,6 +38,9 @@ struct CoolingPlanner {
         var startedAt: Date
         var shown: CoolingAttributes.ContentState
         var shownAt: Date
+        /// The newest content that was held back by the update limit; it goes out as soon as
+        /// the limit allows, so the last step of a fall is never lost.
+        var pending: CoolingAttributes.ContentState?
     }
 
     private(set) var session: Session?
@@ -117,12 +120,24 @@ struct CoolingPlanner {
             currentC: reading.currentC, targetC: reading.targetC, startC: startC,
             minutesLeft: minutes, mode: reading.mode
         )
-        guard next != session.shown else { return nil }
+        guard next != session.shown else {
+            // Nothing new to show. A status still proves the box is there, so a long-standing
+            // activity is refreshed now and then (the system marks it old otherwise).
+            session.pending = nil
+            let due = now.timeIntervalSince(session.shownAt) >= Self.heartbeatInterval
+            if due { session.shownAt = now }
+            self.session = session
+            return due ? .update(session.shown) : nil
+        }
         if !targetChanged, !modeChanged, now.timeIntervalSince(session.shownAt) < Self.updateInterval {
+            // Too soon after the last update: keep it for the next chance.
+            session.pending = next
+            self.session = session
             return nil
         }
         session.shown = next
         session.shownAt = now
+        session.pending = nil
         self.session = session
         return .update(next)
     }
@@ -132,7 +147,15 @@ struct CoolingPlanner {
         guard var session else { return nil }
         if Self.hasExpired(startedAt: session.startedAt, now: now) {
             self.session = nil
-            return .end(session.shown, .immediate)
+            return .end(session.pending ?? session.shown, .immediate)
+        }
+        // A reading that was held back goes out as soon as the limit allows.
+        if let pending = session.pending, now.timeIntervalSince(session.shownAt) >= Self.updateInterval {
+            session.shown = pending
+            session.shownAt = now
+            session.pending = nil
+            self.session = session
+            return .update(pending)
         }
         // The activity is marked as old by the system a while after its last update. Keep it
         // fresh while the box is there to be asked.

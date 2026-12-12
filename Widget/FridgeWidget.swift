@@ -8,6 +8,13 @@ struct FridgeEntry: TimelineEntry {
 
     var age: TimeInterval? { snapshot?.age(at: date) }
     var isStale: Bool { snapshot?.isStale(at: date) ?? false }
+
+    /// A symbol for the Lock Screen families, which cannot colour text: old values, or no link.
+    var hintSymbol: String? {
+        if isStale { return "exclamationmark.triangle" }
+        if let snapshot, !snapshot.connected { return "antenna.radiowaves.left.and.right.slash" }
+        return nil
+    }
 }
 
 struct FridgeProvider: TimelineProvider {
@@ -24,8 +31,8 @@ struct FridgeProvider: TimelineProvider {
         let now = Date()
         let snapshot = SnapshotStore.appGroup()?.read()
         guard let snapshot else {
-            // Nothing to show yet. The app reloads the widget when it has something.
-            completion(Timeline(entries: [FridgeEntry(date: now, snapshot: nil)], policy: .after(now.addingTimeInterval(30 * 60))))
+            // The app reloads the widget when it has something to show.
+            completion(Timeline(entries: [FridgeEntry(date: now, snapshot: nil)], policy: .never))
             return
         }
         let plan = WidgetTimelinePlan.plan(age: snapshot.age(at: now))
@@ -173,7 +180,7 @@ private struct CircularView: View {
     var body: some View {
         if let snapshot = entry.snapshot {
             Gauge(value: TemperatureScale.ringFraction(current: snapshot.currentC)) {
-                Image(systemName: "snowflake")
+                Image(systemName: entry.hintSymbol ?? "snowflake")
             } currentValueLabel: {
                 Text(verbatim: TemperatureText.short(snapshot.currentC))
                     .monospacedDigit()
@@ -210,9 +217,14 @@ private struct RectangularView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .opacity(entry.isStale ? 0.6 : 1)
-                AgeText(age: age)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    if let symbol = entry.hintSymbol {
+                        Image(systemName: symbol)
+                    }
+                    AgeText(age: age)
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -241,13 +253,13 @@ private struct InlineView: View {
             Label {
                 Text(verbatim: "\(TemperatureText.degrees(snapshot.currentC)) · \(goalText(snapshot))")
             } icon: {
-                Image(systemName: "snowflake")
+                Image(systemName: entry.hintSymbol ?? "snowflake")
             }
         } else {
             Label {
                 Text("Ingen kjøleboks")
             } icon: {
-                Image(systemName: "snowflake")
+                Image(systemName: entry.hintSymbol ?? "snowflake")
             }
         }
     }

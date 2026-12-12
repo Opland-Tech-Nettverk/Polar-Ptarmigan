@@ -88,14 +88,23 @@ struct SnapshotStore {
 
 /// When the app has to write a new snapshot, and when the widget has to be told.
 ///
-/// The box can report as often as it likes, and neither the defaults nor WidgetKit want
-/// every report. A change in what the user sees at a glance (target, mode, link, box)
-/// goes out at once. A new current temperature is written at once but the widget is only
-/// reloaded every `reloadInterval`, with a late reload so the last value is not lost. A
-/// report that changes nothing is written at most every `writeInterval`.
+/// WidgetKit gives a widget a limited number of reloads a day, and reloads made while the
+/// app runs in the background (a Bluetooth wake) count against it. So the widget is told
+/// as little as it can be and still be right:
+///
+/// - A new target or mode goes out at once: the user just asked for it.
+/// - The link going up or down is reloaded at most every `linkReloadInterval`, so a link
+///   that flaps at the edge of range does not cost a reload per flap.
+/// - A new current temperature is written at once, but the widget is reloaded at most every
+///   `temperatureReloadInterval`, with one late reload so the last value is not lost.
+/// - A report that changes nothing is written at most every `writeInterval`, and the widget
+///   is told only every `refreshInterval`, so the "old" look never shows for a live box.
+///   The widget's own timeline covers the ageing in between.
 enum SnapshotPolicy {
     static let writeInterval: TimeInterval = 60
-    static let reloadInterval: TimeInterval = 5 * 60
+    static let linkReloadInterval: TimeInterval = 30
+    static let temperatureReloadInterval: TimeInterval = 15 * 60
+    static let refreshInterval: TimeInterval = 25 * 60
 
     enum Reload: Equatable {
         case none
@@ -117,18 +126,29 @@ enum SnapshotPolicy {
         now: Date
     ) -> Decision {
         guard let previous else { return Decision(write: true, reload: .now) }
-        let overview = previous.targetC != next.targetC || previous.mode != next.mode
-            || previous.connected != next.connected
-        if overview { return Decision(write: true, reload: .now) }
+        let waited = lastReload.map { now.timeIntervalSince($0) }
 
-        let valueChanged = previous.currentC != next.currentC
-        let writeDue = valueChanged || lastWrite.map { now.timeIntervalSince($0) >= writeInterval } ?? true
+        if previous.targetC != next.targetC || previous.mode != next.mode {
+            return Decision(write: true, reload: .now)
+        }
+        if previous.connected != next.connected {
+            return Decision(write: true, reload: reload(after: waited, interval: linkReloadInterval))
+        }
+        if previous.currentC != next.currentC {
+            return Decision(write: true, reload: reload(after: waited, interval: temperatureReloadInterval))
+        }
+        // Nothing the user can see has changed.
+        let writeDue = lastWrite.map { now.timeIntervalSince($0) >= writeInterval } ?? true
         guard writeDue else { return Decision(write: false, reload: .none) }
+        let refreshDue = waited.map { $0 >= refreshInterval || $0 < 0 } ?? true
+        return Decision(write: true, reload: refreshDue ? .now : .none)
+    }
 
-        guard let lastReload else { return Decision(write: true, reload: .now) }
-        let waited = now.timeIntervalSince(lastReload)
-        if waited >= reloadInterval || waited < 0 { return Decision(write: true, reload: .now) }
-        return Decision(write: true, reload: .later(after: reloadInterval - waited))
+    /// Now when `interval` has passed since the last reload (or there was none, or the clock
+    /// went backwards), otherwise once the rest of it has passed.
+    private static func reload(after waited: TimeInterval?, interval: TimeInterval) -> Reload {
+        guard let waited, waited >= 0, waited < interval else { return .now }
+        return .later(after: interval - waited)
     }
 }
 
@@ -161,13 +181,18 @@ enum WidgetTimelinePlan {
         var refreshAfter: TimeInterval
     }
 
-    /// One entry a minute for half an hour while the values are fresh; every five minutes
-    /// for an hour once they are old (nobody reads the minutes off an old value).
+    /// One entry a minute for half an hour while the values are fresh; every five minutes for an
+    /// hour once they are old (nobody reads the minutes off an old value); and a sparse plan,
+    /// asked for again only every two hours, when they are hours old and nothing is going to
+    /// change until the app writes again (it reloads the widget when it does).
     static func plan(age: TimeInterval) -> Plan {
         if age <= SharedSnapshot.staleAfter {
             return Plan(offsets: (0...30).map { TimeInterval($0 * 60) }, refreshAfter: 30 * 60)
         }
-        return Plan(offsets: (0...12).map { TimeInterval($0 * 5 * 60) }, refreshAfter: 60 * 60)
+        if age <= 2 * 3_600 {
+            return Plan(offsets: (0...12).map { TimeInterval($0 * 5 * 60) }, refreshAfter: 60 * 60)
+        }
+        return Plan(offsets: [0, 3_600, 7_200], refreshAfter: 2 * 3_600)
     }
 }
 
