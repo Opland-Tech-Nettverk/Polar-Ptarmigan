@@ -130,10 +130,15 @@ final class LiveActivityController {
             link = .unavailable
         case .disconnected(let since):
             link = .down(since: since)
-        case .connecting, .scanning, .busy, .idle:
-            // Not connected, and not known since when: count from now. The planner keeps the
-            // earliest time it has been given.
+        case .busy:
+            // The box did not answer within the connect timeout: not connected, and not known
+            // since when, so count from now. The planner keeps the earliest time it has.
             link = .down(since: now())
+        case .connecting, .scanning, .idle:
+            // No information: `.idle` is the state before Bluetooth has reported, and
+            // `.connecting` follows a drop that was already reported as `.disconnected`. Neither
+            // is a reason to flip an adopted card to "disconnected" on every launch.
+            return
         }
         perform(planner.linkChanged(link, now: now()))
     }

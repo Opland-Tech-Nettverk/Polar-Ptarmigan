@@ -61,6 +61,8 @@ struct CoolingPlanner {
         var pending: CoolingAttributes.ContentState?
         /// Since when the link has been down, if it is.
         var downSince: Date?
+        /// The link came back since the last status: that status goes out at once.
+        var justResumed = false
     }
 
     private(set) var session: Session?
@@ -115,13 +117,17 @@ struct CoolingPlanner {
     }
 
     /// A new status arrived. A status can only come over a working link, so it also ends a
-    /// period of being down.
+    /// period of being down, unless the box was away for longer than the limit: then the
+    /// activity has outlived its use and goes.
     mutating func observe(_ reading: StatusReading, now: Date) -> CoolingAction? {
         guard var session else { return nil }
+        if let lost = endIfLinkLost(session, now: now) { return lost }
         let targetChanged = reading.targetC != session.shown.targetC
         let modeChanged = reading.mode != session.shown.mode
-        let linkChanged = session.downSince != nil
+        // The first status after the link came back goes out at once, not after the update limit.
+        let linkChanged = session.downSince != nil || session.justResumed
         session.downSince = nil
+        session.justResumed = false
         // The old readings say little about how the box cools under a new target or mode.
         if targetChanged || modeChanged { estimator.reset() }
         estimator.add(reading.currentC, at: now)
@@ -172,7 +178,9 @@ struct CoolingPlanner {
     }
 
     /// The link to the box changed. `.down` is reported again and again while the box stays
-    /// away; the earliest `since` counts.
+    /// away; the earliest `since` counts. Every path checks the five-minute limit, because the
+    /// timer that calls `tick` does not run while the app is suspended: a wake after a long
+    /// absence must end the activity, not bring it back.
     mutating func linkChanged(_ link: CoolingLink, now: Date) -> CoolingAction? {
         guard var session else { return nil }
         switch link {
@@ -180,13 +188,15 @@ struct CoolingPlanner {
             // Bluetooth is off or not allowed: nothing more will come, so take the card away.
             self.session = nil
             estimator.reset()
-            return .end(Self.disconnected(session.pending ?? session.shown), .immediate)
+            return .end(Self.disconnected(session.pending ?? session.shown, since: session.downSince ?? now), .immediate)
 
         case .up:
             guard session.downSince != nil else { return nil }
+            if let lost = endIfLinkLost(session, now: now) { return lost }
             session.downSince = nil
+            session.justResumed = true
             var content = session.shown
-            content.isConnected = true
+            content.disconnectedSince = nil
             session.shown = content
             session.shownAt = now
             session.pending = nil
@@ -194,23 +204,32 @@ struct CoolingPlanner {
             return .update(content)
 
         case .down(let since):
-            guard session.downSince == nil else { return nil }
+            if session.downSince != nil { return endIfLinkLost(session, now: now) }
             if Self.isLinkLost(since: since, now: now) {
                 self.session = nil
                 estimator.reset()
-                return .end(Self.disconnected(session.shown), .immediate)
+                return .end(Self.disconnected(session.shown, since: since), .immediate)
             }
             // Short blip so far: show it as disconnected, with no estimate (the old readings
             // do not carry across the gap).
             estimator.reset()
             session.downSince = since
-            let content = Self.disconnected(session.pending ?? session.shown)
+            session.justResumed = false
+            let content = Self.disconnected(session.pending ?? session.shown, since: since)
             session.shown = content
             session.shownAt = now
             session.pending = nil
             self.session = session
             return .update(content)
         }
+    }
+
+    /// Ends the activity when the link has been down for longer than the limit.
+    private mutating func endIfLinkLost(_ session: Session, now: Date) -> CoolingAction? {
+        guard let since = session.downSince, Self.isLinkLost(since: since, now: now) else { return nil }
+        self.session = nil
+        estimator.reset()
+        return .end(session.shown, .immediate)
     }
 
     /// Called now and then while an activity runs.
@@ -220,14 +239,10 @@ struct CoolingPlanner {
             self.session = nil
             return .end(session.pending ?? session.shown, .immediate)
         }
-        if let since = session.downSince {
-            // Down for too long: end it, also when this is a background wake.
-            if Self.isLinkLost(since: since, now: now) {
-                self.session = nil
-                estimator.reset()
-                return .end(session.shown, .immediate)
-            }
-            return nil
+        if session.downSince != nil {
+            // Down for too long: end it, also when this is a background wake. Nothing else
+            // is sent while the box is away.
+            return endIfLinkLost(session, now: now)
         }
         // A reading that was held back goes out as soon as the limit allows.
         if let pending = session.pending, now.timeIntervalSince(session.shownAt) >= Self.updateInterval {
@@ -264,18 +279,24 @@ struct CoolingPlanner {
         guard !Self.hasExpired(startedAt: attributes.startedAt, now: now) else {
             return .end(content, .immediate)
         }
+        // It dropped longer ago than the limit while the app was away: nothing left to follow.
+        if let since = content.disconnectedSince, Self.isLinkLost(since: since, now: now) {
+            return .end(content, .immediate)
+        }
         estimator.reset()
-        // One that was showing "disconnected" starts counting from now: when it dropped is not known.
+        // One that was showing "disconnected" keeps the time it dropped, which the card carries.
         session = Session(
             startedAt: attributes.startedAt, shown: content, shownAt: now,
-            downSince: content.isConnected ? nil : now
+            downSince: content.disconnectedSince
         )
         return nil
     }
 
-    private static func disconnected(_ content: CoolingAttributes.ContentState) -> CoolingAttributes.ContentState {
+    private static func disconnected(
+        _ content: CoolingAttributes.ContentState, since: Date
+    ) -> CoolingAttributes.ContentState {
         var copy = content
-        copy.isConnected = false
+        copy.disconnectedSince = since
         copy.minutesLeft = nil
         return copy
     }

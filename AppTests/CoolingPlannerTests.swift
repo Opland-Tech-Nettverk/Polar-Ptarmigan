@@ -296,11 +296,15 @@ struct CoolingProgressTests {
 
 struct CoolingLinkTests {
     private let connected = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")
-    private let disconnected = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX", isConnected: false)
+
+    /// What the card shows after the link dropped `seconds` after the start.
+    private func disconnected(since seconds: TimeInterval) -> State {
+        State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX", disconnectedSince: at(seconds))
+    }
 
     @Test func aShortBlipShowsDisconnectedAndKeepsTheActivity() {
         var planner = running()
-        #expect(planner.linkChanged(.down(since: at(60)), now: at(60)) == .update(disconnected))
+        #expect(planner.linkChanged(.down(since: at(60)), now: at(60)) == .update(disconnected(since: 60)))
         #expect(planner.isActive)
         // Four minutes fifty-nine seconds after it dropped: still there, and not refreshed.
         #expect(planner.tick(now: at(60 + 299)) == nil)
@@ -317,6 +321,7 @@ struct CoolingLinkTests {
             return
         }
         #expect(!state.isConnected)
+        #expect(state.disconnectedSince == at(400))
         #expect(state.minutesLeft == nil)
         #expect(state.currentC == 7)
     }
@@ -325,7 +330,7 @@ struct CoolingLinkTests {
         var planner = running()
         _ = planner.linkChanged(.down(since: at(60)), now: at(60))
         #expect(planner.tick(now: at(60 + 300)) == nil)
-        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected, .immediate))
+        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected(since: 60), .immediate))
         #expect(!planner.isActive)
     }
 
@@ -335,8 +340,9 @@ struct CoolingLinkTests {
         #expect(planner.linkChanged(.up, now: at(250)) == .update(connected))
         // Nothing to undo once it is up again.
         #expect(planner.linkChanged(.up, now: at(260)) == nil)
-        // And it ends on the target as usual, long after the blip.
+        // And the old drop no longer ends it.
         #expect(planner.tick(now: at(60 + 301)) == nil)
+        #expect(planner.isActive)
         let next = planner.observe(reading(9), now: at(400))
         #expect(next == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
     }
@@ -350,24 +356,66 @@ struct CoolingLinkTests {
         #expect(planner.tick(now: at(60 + 301)) == nil)
     }
 
+    @Test func theFirstStatusAfterTheLinkCameBackIsNotHeldBack() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(60)), now: at(60))
+        // The link is back, and the card says so ...
+        #expect(planner.linkChanged(.up, now: at(100)) == .update(connected))
+        // ... and the first status, 5 seconds later, goes out at once, not after 30 seconds.
+        let action = planner.observe(reading(9), now: at(105))
+        #expect(action == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
+        // The ones after it are held back as usual.
+        #expect(planner.observe(reading(8), now: at(110)) == nil)
+    }
+
     @Test func bluetoothOffOrNoPermissionEndsItAtOnce() {
         var planner = running()
-        #expect(planner.linkChanged(.unavailable, now: at(30)) == .end(disconnected, .immediate))
+        let action = planner.linkChanged(.unavailable, now: at(30))
+        #expect(action == .end(disconnected(since: 30), .immediate))
         #expect(!planner.isActive)
     }
 
     @Test func theEarliestTimeOfALinkDownCounts() {
         var planner = running()
         _ = planner.linkChanged(.down(since: at(60)), now: at(60))
-        // Reported again while the box stays away (connecting, busy ...): no new clock.
+        // Reported again while the box stays away (busy ...): no new clock.
         #expect(planner.linkChanged(.down(since: at(200)), now: at(200)) == nil)
-        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected, .immediate))
+        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected(since: 60), .immediate))
     }
 
     @Test func aLinkThatWasDownForLongBeforeItWasNoticedEndsAtOnce() {
         var planner = running()
-        #expect(planner.linkChanged(.down(since: at(-400)), now: at(0)) == .end(disconnected, .immediate))
+        #expect(planner.linkChanged(.down(since: at(-400)), now: at(0)) == .end(disconnected(since: -400), .immediate))
         #expect(!planner.isActive)
+    }
+
+    // The timer behind `tick` does not run while the app is suspended, so a wake long after
+    // the drop reaches the planner through the link or a status first. Those must end it too.
+
+    @Test func aLinkThatComesBackAfterMoreThanFiveMinutesEndsInsteadOfResuming() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(0)), now: at(0))
+        #expect(planner.linkChanged(.up, now: at(301)) == .end(disconnected(since: 0), .immediate))
+        #expect(!planner.isActive)
+    }
+
+    @Test func aStatusAfterMoreThanFiveMinutesAwayEndsInsteadOfResuming() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(0)), now: at(0))
+        #expect(planner.observe(reading(9), now: at(400)) == .end(disconnected(since: 0), .immediate))
+        #expect(!planner.isActive)
+    }
+
+    @Test func aRepeatedDownAfterMoreThanFiveMinutesEnds() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(0)), now: at(0))
+        #expect(planner.linkChanged(.down(since: at(350)), now: at(350)) == .end(disconnected(since: 0), .immediate))
+    }
+
+    @Test func exactlyFiveMinutesStillCounts() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(0)), now: at(0))
+        #expect(planner.linkChanged(.up, now: at(300)) == .update(connected))
     }
 
     @Test func endingNeedsNoForeground() {
@@ -392,11 +440,57 @@ struct CoolingLinkTests {
         #expect(planner.linkChanged(.up, now: t0) == nil)
     }
 
-    @Test func anAdoptedActivityThatShowedDisconnectedCountsFromNow() {
+    @Test func anAdoptedActivityKeepsTheRealDropTime() {
         var planner = CoolingPlanner()
         let attributes = CoolingAttributes(startedAt: at(-600))
-        #expect(planner.adopt(attributes, content: disconnected, now: t0) == nil)
-        #expect(planner.tick(now: at(300)) == nil)
-        #expect(planner.tick(now: at(301)) == .end(disconnected, .immediate))
+        // It dropped 100 seconds before this run began: 200 seconds are left.
+        #expect(planner.adopt(attributes, content: disconnected(since: -100), now: t0) == nil)
+        #expect(planner.tick(now: at(200)) == nil)
+        #expect(planner.tick(now: at(201)) == .end(disconnected(since: -100), .immediate))
+    }
+
+    @Test func anAdoptedActivityThatDroppedLongAgoIsEnded() {
+        var planner = CoolingPlanner()
+        let attributes = CoolingAttributes(startedAt: at(-3_600))
+        let content = disconnected(since: -1_800)
+        #expect(planner.adopt(attributes, content: content, now: t0) == .end(content, .immediate))
+        #expect(!planner.isActive)
+    }
+}
+
+@MainActor
+struct CoolingContentStateTests {
+    @Test func theStaleDateOfADisconnectedCardIsTheDropPlusFiveMinutes() {
+        let since = t0
+        let state = State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: nil, disconnectedSince: since)
+        #expect(ActivityKitHost.staleDate(for: state, now: at(100)) == at(300))
+    }
+
+    @Test func theStaleDateOfAConnectedCardIsTwentyFiveMinutesOut() {
+        let state = State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: nil)
+        #expect(ActivityKitHost.staleDate(for: state, now: at(100)) == at(100 + 25 * 60))
+    }
+
+    @Test func contactIsLostOnlyWhenDisconnectedAndStale() {
+        let down = State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: nil, disconnectedSince: t0)
+        let up = State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: nil)
+        #expect(down.isContactLost(isStale: true))
+        #expect(!down.isContactLost(isStale: false))
+        #expect(!up.isContactLost(isStale: true))
+    }
+
+    @Test func contentWrittenByAnEarlierBuildStillDecodes() throws {
+        // Without the drop time, and with a key this version no longer has.
+        let json = #"{"currentC":8,"targetC":2,"startC":10,"isConnected":true}"#
+        let state = try JSONDecoder().decode(State.self, from: Data(json.utf8))
+        #expect(state.isConnected)
+        #expect(state.minutesLeft == nil)
+        #expect(state.mode == nil)
+    }
+
+    @Test func theDropTimeSurvivesEncoding() throws {
+        let state = State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: "ECO", disconnectedSince: t0)
+        let data = try JSONEncoder().encode(state)
+        #expect(try JSONDecoder().decode(State.self, from: data) == state)
     }
 }

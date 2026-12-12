@@ -46,7 +46,7 @@ struct CoolingLiveActivity: Widget {
                     .environment(\.colorScheme, .dark)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    CoolingTitle(state: state)
+                    CoolingTitle(state: state, isStale: context.isStale)
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
                         .environment(\.colorScheme, .dark)
@@ -89,9 +89,13 @@ struct CoolingLiveActivity: Widget {
 /// "Kjøler ned", or "Målet er nådd" once the box is there.
 private struct CoolingTitle: View {
     let state: CoolingAttributes.ContentState
+    let isStale: Bool
 
     var body: some View {
-        if state.isDone {
+        // Stale and disconnected means the app gave up on the box: the contact is lost.
+        if state.isContactLost(isStale: isStale) {
+            Text("Mistet kontakten")
+        } else if state.isDone {
             Text("Målet er nådd")
         } else {
             Text("Kjøler ned")
@@ -139,15 +143,17 @@ struct CoolingLockScreenView: View {
     let state: CoolingAttributes.ContentState
     let isStale: Bool
 
+    private var lost: Bool { state.isContactLost(isStale: isStale) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label {
-                    CoolingTitle(state: state)
+                    CoolingTitle(state: state, isStale: isStale)
                         .font(.subheadline.weight(.semibold))
                 } icon: {
-                    Image(systemName: state.isDone ? "checkmark.circle.fill" : "snowflake")
-                        .foregroundStyle(state.isDone ? PtTheme.success : PtTheme.accent)
+                    Image(systemName: lost ? "antenna.radiowaves.left.and.right.slash" : (state.isDone ? "checkmark.circle.fill" : "snowflake"))
+                        .foregroundStyle(lost ? PtTheme.warning : (state.isDone ? PtTheme.success : PtTheme.accent))
                 }
                 Spacer(minLength: 8)
                 if let mode = state.mode {
@@ -167,9 +173,9 @@ struct CoolingLockScreenView: View {
                     details(alignment: .leading)
                 }
             }
-            CoolingProgressBar(state: state)
+            if !lost { CoolingProgressBar(state: state) }
         }
-        .opacity(isStale || !state.isConnected ? 0.7 : 1)
+        .opacity(lost ? 0.5 : (isStale || !state.isConnected ? 0.7 : 1))
         .accessibilityElement(children: .combine)
     }
 

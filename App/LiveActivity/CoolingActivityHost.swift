@@ -50,7 +50,7 @@ final class ActivityKitHost: CoolingActivityHost {
         }
         let started = try Activity.request(
             attributes: attributes,
-            content: ActivityContent(state: content, staleDate: Self.staleDate()),
+            content: ActivityContent(state: content, staleDate: Self.staleDate(for: content)),
             pushType: nil
         )
         activity = started
@@ -59,7 +59,7 @@ final class ActivityKitHost: CoolingActivityHost {
 
     func update(_ content: CoolingAttributes.ContentState) {
         guard let activity else { return }
-        let stale = Self.staleDate()
+        let stale = Self.staleDate(for: content)
         let box = ActivityBox(activity: activity)
         enqueue { await box.activity.update(ActivityContent(state: content, staleDate: stale)) }
     }
@@ -79,7 +79,15 @@ final class ActivityKitHost: CoolingActivityHost {
 
     // MARK: Private
 
-    private static func staleDate() -> Date { Date().addingTimeInterval(staleAfter) }
+    /// While the box is away the card goes stale at the moment the app would give up on it
+    /// (the drop plus the limit): that is the one change of look that needs no app running, and
+    /// the card then shows the contact as lost. Otherwise it goes stale a while after its last update.
+    static func staleDate(for content: CoolingAttributes.ContentState, now: Date = Date()) -> Date {
+        if let since = content.disconnectedSince {
+            return since.addingTimeInterval(CoolingPlanner.linkLostAfter)
+        }
+        return now.addingTimeInterval(staleAfter)
+    }
 
     private func minutes(of dismissal: CoolingDismissal) -> Int {
         if case .afterMinutes(let minutes) = dismissal { return minutes }

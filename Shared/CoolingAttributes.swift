@@ -14,8 +14,13 @@ struct CoolingAttributes: ActivityAttributes, Equatable {
         var minutesLeft: Int?
         /// "ECO" or "MAX", or `nil` when not known.
         var mode: String?
-        /// The link to the box is up. While it is not, the card says so and shows no estimate.
-        var isConnected: Bool = true
+        /// When the link to the box dropped, while it is down. The card then says so and shows no
+        /// estimate, and once the app's limit for a lost box has passed (see `staleDate`) it shows
+        /// the contact as lost. `nil` while the link is up.
+        var disconnectedSince: Date?
+
+        /// The link to the box is up.
+        var isConnected: Bool { disconnectedSince == nil }
 
         /// The target is reached.
         var isDone: Bool { currentC <= targetC }
@@ -37,5 +42,13 @@ enum CoolingProgress {
         guard start > target else { return 0 }
         let value = Double(start - current) / Double(start - target)
         return min(1, max(0, value))
+    }
+}
+
+extension CoolingAttributes.ContentState {
+    /// The box has been away so long that the app gave up on it: the card is disconnected and
+    /// the system has marked it old (its stale date is the drop plus the app's limit).
+    func isContactLost(isStale: Bool) -> Bool {
+        !isConnected && isStale
     }
 }

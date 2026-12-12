@@ -89,6 +89,17 @@
         }
       }
     },
+    "Gamle verdier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gamle verdier"
+          }
+        }
+      }
+    },
     "Ikke oppdatert" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -129,6 +140,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kjøler ned"
+          }
+        }
+      }
+    },
+    "Mistet kontakten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistet kontakten"
           }
         }
       }

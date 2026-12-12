@@ -10,6 +10,13 @@ struct FridgeEntry: TimelineEntry {
     var isStale: Bool { snapshot?.isStale(at: date) ?? false }
 
     /// A symbol for the Lock Screen families, which cannot colour text: old values, or no link.
+    /// What the symbol means, for VoiceOver.
+    var hintLabel: LocalizedStringKey? {
+        if isStale { return "Gamle verdier" }
+        if let snapshot, !snapshot.connected { return "Frakoblet" }
+        return nil
+    }
+
     var hintSymbol: String? {
         if isStale { return "exclamationmark.triangle" }
         if let snapshot, !snapshot.connected { return "antenna.radiowaves.left.and.right.slash" }
@@ -180,7 +187,7 @@ private struct CircularView: View {
     var body: some View {
         if let snapshot = entry.snapshot {
             Gauge(value: TemperatureScale.ringFraction(current: snapshot.currentC)) {
-                Image(systemName: entry.hintSymbol ?? "snowflake")
+                HintIcon(entry: entry)
             } currentValueLabel: {
                 Text(verbatim: TemperatureText.short(snapshot.currentC))
                     .monospacedDigit()
@@ -218,8 +225,8 @@ private struct RectangularView: View {
                     .minimumScaleFactor(0.7)
                     .opacity(entry.isStale ? 0.6 : 1)
                 HStack(spacing: 4) {
-                    if let symbol = entry.hintSymbol {
-                        Image(systemName: symbol)
+                    if entry.hintSymbol != nil {
+                        HintIcon(entry: entry)
                     }
                     AgeText(age: age)
                 }
@@ -253,13 +260,13 @@ private struct InlineView: View {
             Label {
                 Text(verbatim: "\(TemperatureText.degrees(snapshot.currentC)) · \(goalText(snapshot))")
             } icon: {
-                Image(systemName: entry.hintSymbol ?? "snowflake")
+                HintIcon(entry: entry)
             }
         } else {
             Label {
                 Text("Ingen kjøleboks")
             } icon: {
-                Image(systemName: entry.hintSymbol ?? "snowflake")
+                HintIcon(entry: entry)
             }
         }
     }
@@ -287,4 +294,19 @@ private struct InlineView: View {
 } timeline: {
     FridgeEntry(date: .now, snapshot: .sample)
     FridgeEntry(date: .now, snapshot: nil)
+}
+
+/// The snowflake, or a symbol that says the values are old or the link is lost, with a
+/// spoken label for the symbol.
+private struct HintIcon: View {
+    let entry: FridgeEntry
+
+    var body: some View {
+        if let symbol = entry.hintSymbol, let label = entry.hintLabel {
+            Image(systemName: symbol)
+                .accessibilityLabel(Text(label))
+        } else {
+            Image(systemName: "snowflake")
+        }
+    }
 }
