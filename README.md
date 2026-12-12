@@ -146,8 +146,11 @@ The device address is taken from the advertised name: the 12 hex digits after `S
 You need a Mac with **Xcode 26** and an iPhone on **iOS 26** or later (Bluetooth does not work in the Simulator).
 
 1. Clone the repository.
-2. Once the app target lands (roadmap step 5), generate the Xcode project from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`, then run `xcodegen` in the repository root.
-3. Open the generated project, select the app target, set **Signing & Capabilities → Team** to your own team, and run it on your iPhone.
+2. Put your development team in `Config/Local.xcconfig` (git ignores it).
+3. Generate the Xcode project from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`, then `xcodegen generate`.
+4. Open `Ptarmigan.xcodeproj` and run the `Ptarmigan` scheme on your iPhone.
+
+See [docs/building.md](docs/building.md) for the details, including how to use your own bundle ID prefix.
 
 The protocol and Bluetooth code lives in the Swift package `FridgeKit`. Its tests run on macOS or Linux:
 
@@ -159,8 +162,8 @@ swift test
 ## Roadmap
 
 - [x] Frame codec and reassembly
-- [ ] Status parsing and protocol versions *(in progress)*
-- [ ] Commands and device address
+- [x] Status parsing and protocol versions
+- [x] Commands and device address
 - [ ] Bluetooth connection, automatic reconnect and confirmed commands
 - [ ] App shell and the "find your cooler" screen *(in progress)*
 - [ ] Main screen
@@ -171,12 +174,14 @@ swift test
 
 ## Brand
 
-The logo, a rock ptarmigan in winter plumage with a frost-blue comb and eye, and the app icons are in [`assets/brand`](assets/brand). The wordmark is set in Space Grotesk (SIL Open Font License). The artwork is covered by the same licence as the code.
+The logo, a rock ptarmigan in winter plumage with a thin black eye line and a small frost-blue comb, and the app icons (light, dark and tinted) are in [`assets/brand`](assets/brand). The wordmark is set in Space Grotesk (SIL Open Font License). The artwork is covered by the same licence as the code.
 
 <p>
   <img src="assets/brand/app-icon-dark-1024.png" alt="Dark app icon" width="96">
   &nbsp;
   <img src="assets/brand/app-icon-light-1024.png" alt="Light app icon" width="96">
+  &nbsp;
+  <img src="assets/brand/app-icon-tinted-1024.png" alt="Tinted app icon" width="96">
 </p>
 
 ## Licence
