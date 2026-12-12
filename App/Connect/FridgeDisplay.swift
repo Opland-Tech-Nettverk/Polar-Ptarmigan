@@ -7,6 +7,14 @@ enum FridgeDisplay {
     /// The model name. Every box the app looks for (`SZ_SNM…`) is the same model.
     static var modelName: String { String(localized: "Kjøleboks T3-01") }
 
+    /// The app's display name from the bundle, so a rename needs no code change.
+    static var appName: String {
+        let info = Bundle.main
+        return (info.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (info.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? "Ptarmigan"
+    }
+
     /// `SZ_SNM…` followed by the last four characters of the advertised name.
     static func shortName(_ advertisedName: String) -> String {
         guard advertisedName.count > 4 else { return advertisedName }
@@ -34,8 +42,8 @@ enum SignalStrength: Equatable {
     var level: Double {
         switch self {
         case .strong: 1.0
-        case .fair: 0.6
-        case .weak: 0.3
+        case .fair: 0.75
+        case .weak: 0.25
         }
     }
 
@@ -45,6 +53,31 @@ enum SignalStrength: Equatable {
         case .fair: String(localized: "middels signal")
         case .weak: String(localized: "svakt signal")
         }
+    }
+}
+
+/// Averages the last few RSSI readings per box, so the signal bars do not flicker
+/// when a reading sits near a threshold.
+struct RSSISmoother {
+    static let window = 3
+    private var readings: [UUID: [Int]] = [:]
+
+    /// Adds a reading for every box in `new` whose entry differs from `old`, and
+    /// forgets boxes that are gone (a new scan starts clean).
+    mutating func update(from old: [DiscoveredFridge], to new: [DiscoveredFridge]) {
+        let ids = Set(new.map(\.id))
+        readings = readings.filter { ids.contains($0.key) }
+        for fridge in new where old.first(where: { $0.id == fridge.id }) != fridge {
+            var list = readings[fridge.id, default: []]
+            list.append(fridge.rssi)
+            readings[fridge.id] = Array(list.suffix(Self.window))
+        }
+    }
+
+    /// The average of the kept readings, rounded; `nil` for a box not seen yet.
+    func smoothed(for id: UUID) -> Int? {
+        guard let list = readings[id], !list.isEmpty else { return nil }
+        return Int((Double(list.reduce(0, +)) / Double(list.count)).rounded())
     }
 }
 

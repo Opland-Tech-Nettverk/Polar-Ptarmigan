@@ -9,19 +9,54 @@ import UIKit
 struct ConnectView: View {
     @Environment(FridgeConnection.self) private var connection
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var smoother = RSSISmoother()
 
     var body: some View {
         ConnectContent(
             state: connection.state,
-            fridges: connection.discovered,
+            fridges: smoothedFridges,
             onChoose: { connection.choose($0) },
             onRescan: { connection.startScan() },
             onOpenSettings: {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         )
-        .onAppear { connection.startScan() }
+        .onAppear {
+            if scenePhase == .active { connection.startScan() }
+        }
         .onDisappear { connection.stopScan() }
+        // No scanning while the app is in the background or covered.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { connection.startScan() } else { connection.stopScan() }
+        }
+        .onChange(of: connection.discovered) { old, new in
+            smoother.update(from: old, to: new)
+            if new.contains(where: { fridge in !old.contains { $0.id == fridge.id } }) {
+                announce(String(localized: "Fant \(FridgeDisplay.modelName)"))
+            }
+        }
+        .onChange(of: connection.state) { old, new in
+            guard old != new else { return }
+            switch new {
+            case .bluetoothOff, .unauthorized, .busy: announce(new.statusText)
+            default: break
+            }
+        }
+    }
+
+    /// The boxes with their signal averaged over the last readings.
+    private var smoothedFridges: [DiscoveredFridge] {
+        connection.discovered.map { fridge in
+            DiscoveredFridge(
+                id: fridge.id, name: fridge.name,
+                rssi: smoother.smoothed(for: fridge.id) ?? fridge.rssi, mac: fridge.mac
+            )
+        }
+    }
+
+    private func announce(_ text: String) {
+        AccessibilityNotification.Announcement(text).post()
     }
 }
 
@@ -81,22 +116,22 @@ struct ConnectContent: View {
             InfoCard(
                 symbol: "antenna.radiowaves.left.and.right.slash",
                 tint: PtTheme.warning,
-                title: "Bluetooth er av",
-                message: "Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen."
+                title: Text("Bluetooth er av"),
+                message: Text("Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen.")
             )
         case .unauthorized:
             InfoCard(
                 symbol: "lock.slash",
                 tint: PtTheme.warning,
-                title: "Ptarmigan har ikke tilgang til Bluetooth",
-                message: "Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger."
+                title: Text("\(FridgeDisplay.appName) har ikke tilgang til Bluetooth"),
+                message: Text("Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger.")
             )
         case .busy:
             InfoCard(
                 symbol: "exclamationmark.triangle",
                 tint: PtTheme.warning,
-                title: "Opptatt eller utenfor rekkevidde",
-                message: "Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre."
+                title: Text("Opptatt eller utenfor rekkevidde"),
+                message: Text("Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre.")
             )
             hint
         case .idle, .scanning, .connecting, .connected, .disconnected:
@@ -128,8 +163,8 @@ struct ConnectContent: View {
         InfoCard(
             symbol: "exclamationmark.circle",
             tint: PtTheme.warning,
-            title: "Ser du den ikke?",
-            message: "Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm."
+            title: Text("Ser du den ikke?"),
+            message: Text("Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm.")
         )
     }
 
@@ -140,7 +175,9 @@ struct ConnectContent: View {
             EmptyView()
         case .unauthorized:
             Button(action: onOpenSettings) {
-                Text("Åpne Innstillinger").frame(maxWidth: .infinity)
+                Text("Åpne Innstillinger")
+                    .foregroundStyle(PtTheme.onAccent)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large)
@@ -232,11 +269,15 @@ private struct FridgeRow: View {
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: 14))
             .controlSize(.large)
-            .accessibilityLabel("Velg \(FridgeDisplay.modelName)")
-            .accessibilityHint(subtitle)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+        // One element: "Kjøleboks T3-01, SZ_SNM…, sterkt signal", and a double tap picks it.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(FridgeDisplay.modelName), \(subtitle)")
+        .accessibilityHint("Velger denne kjøleboksen")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onChoose)
     }
 }
 
@@ -244,8 +285,8 @@ private struct FridgeRow: View {
 private struct InfoCard: View {
     let symbol: String
     let tint: Color
-    let title: LocalizedStringKey
-    let message: LocalizedStringKey
+    let title: Text
+    let message: Text
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -255,8 +296,8 @@ private struct InfoCard: View {
                 .padding(.top, 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(message)
+                title.font(.subheadline.weight(.semibold))
+                message
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

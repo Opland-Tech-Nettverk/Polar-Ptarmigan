@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
+    "%@ har ikke tilgang til Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ har ikke tilgang til Bluetooth"
+          }
+        }
+      }
+    },
+    "%@, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
     "%lld °C" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52,6 +74,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm."
+          }
+        }
+      }
+    },
+    "Fant %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fant %@"
           }
         }
       }
@@ -155,17 +188,6 @@
         }
       }
     },
-    "Ptarmigan har ikke tilgang til Bluetooth" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ptarmigan har ikke tilgang til Bluetooth"
-          }
-        }
-      }
-    },
     "Ser du den ikke?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -243,13 +265,13 @@
         }
       }
     },
-    "Velg %@" : {
+    "Velger denne kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Velg %@"
+            "value" : "Velger denne kjøleboksen"
           }
         }
       }
