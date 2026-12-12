@@ -330,13 +330,13 @@ public final class FridgeConnection {
     }
 
     /// Takes the box for a control test. `false` when another test already holds it.
-    public func beginControlTest() -> Bool {
+    func beginControlTest() -> Bool {
         guard !isControlTestRunning else { return false }
         isControlTestRunning = true
         return true
     }
 
-    public func endControlTest() {
+    func endControlTest() {
         isControlTestRunning = false
     }
 
@@ -356,7 +356,7 @@ public final class FridgeConnection {
     /// Marks control as verified when a write that was first reported as not confirmed
     /// turned out to have worked: the latest status, received on this link, shows the
     /// change. Returns whether it did.
-    public func confirmLate(_ command: FridgeCommand) -> Bool {
+    func confirmLate(_ command: FridgeCommand) -> Bool {
         guard hasFreshStatus, let status, Self.confirms(normalized(command), status) else { return false }
         record(.event, [], note: "change confirmed late by a later status")
         markVerified()
@@ -529,9 +529,23 @@ public final class FridgeConnection {
         case .unauthorized:
             radioLost()
             state = .unauthorized
-        case .poweredOff, .unsupported, .resetting:
+        case .poweredOff, .unsupported:
             radioLost()
             state = .bluetoothOff
+        case .resetting:
+            // The system is restarting Bluetooth, which comes back by itself, usually within
+            // seconds. The user has not switched anything off, so this is a dropped link
+            // (with a reconnect to follow) and not "Bluetooth off". If it was already off
+            // or not allowed, it stays so.
+            let wasOff = state == .bluetoothOff || state == .unauthorized
+            radioLost()
+            if wasOff {
+                state = .bluetoothOff
+            } else if savedFridge != nil {
+                state = .disconnected(since: clock.now)
+            } else {
+                state = userScan ? .scanning : .idle
+            }
         case .unknown:
             break
         }

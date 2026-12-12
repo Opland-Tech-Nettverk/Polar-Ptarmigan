@@ -185,6 +185,25 @@ private final class Harness {
         #expect(harness.test.availability == .ready)
     }
 
+    @Test func nothingWrittenBecauseTheBoxAlreadyShowsTheNewModeIsNotInconclusive() async {
+        let harness = Harness()
+        harness.connected()
+        harness.central.deliver(ecoStatus)
+
+        let task = Task { await harness.test.run() }
+        // The test has read ECO as the starting mode; before it writes, the box (changed by
+        // hand, say) already shows MAX, so the first send finds nothing to do.
+        await Task.yield()
+        harness.central.deliver(maxStatus)
+        // If the timing ever differs, time still passes, so this fails instead of hanging.
+        await harness.runTimeouts()
+        await task.value
+
+        #expect(harness.central.writes.isEmpty)
+        #expect(harness.test.outcome == .notSent)
+        #expect(harness.test.steps.isEmpty)
+    }
+
     @Test func silentBoxWithoutNotificationsIsInconclusive() async {
         let harness = Harness()
         harness.connected()

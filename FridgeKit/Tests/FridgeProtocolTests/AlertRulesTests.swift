@@ -444,3 +444,56 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     engine.reset()
     #expect(engine.enabled == [.targetReached])
 }
+
+// MARK: Pause (Bluetooth off)
+
+@Test func nothingIsRaisedWhilePaused() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 6, target: 4), at: at(0))
+    engine.pause(at: at(10))
+    #expect(engine.tick(at: at(minutes(30))).isEmpty)
+    #expect(engine.connectionLostDeadline == nil)
+}
+
+@Test func aShortPauseKeepsTheTooWarmStretch() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 9, target: 6), at: at(0))
+    engine.pause(at: at(minutes(4)))
+    engine.resume(at: at(minutes(8)))
+    #expect(engine.tick(at: at(minutes(10))) == [.tooWarm(currentC: 9, targetC: 6)])
+}
+
+@Test func aLongPauseRestartsTheTooWarmStretch() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 9, target: 6), at: at(0))
+    engine.pause(at: at(minutes(1)))
+    engine.resume(at: at(minutes(7)))
+    #expect(engine.tick(at: at(minutes(10))).isEmpty)
+    _ = engine.observe(status(current: 9, target: 6), at: at(minutes(7)))
+    #expect(engine.tick(at: at(minutes(16))).isEmpty)
+    #expect(engine.tick(at: at(minutes(17))) == [.tooWarm(currentC: 9, targetC: 6)])
+}
+
+@Test func aPauseOfExactlyFiveMinutesKeepsTheStretch() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 9, target: 6), at: at(0))
+    engine.pause(at: at(minutes(1)))
+    engine.resume(at: at(minutes(6)))
+    #expect(engine.tick(at: at(minutes(10))) == [.tooWarm(currentC: 9, targetC: 6)])
+}
+
+@Test func pausingTwiceKeepsTheFirstMoment() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 9, target: 6), at: at(0))
+    engine.pause(at: at(minutes(1)))
+    engine.pause(at: at(minutes(5)))
+    engine.resume(at: at(minutes(7)))
+    #expect(engine.tick(at: at(minutes(10))).isEmpty)
+}
+
+@Test func resumingWithoutAPauseChangesNothing() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 9, target: 6), at: at(0))
+    engine.resume(at: at(minutes(9)))
+    #expect(engine.tick(at: at(minutes(10))) == [.tooWarm(currentC: 9, targetC: 6)])
+}

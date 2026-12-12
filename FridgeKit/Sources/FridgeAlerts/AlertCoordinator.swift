@@ -33,7 +33,8 @@ import Observation
 ///
 /// Forgetting the box, or choosing another one, starts the engine over and withdraws a
 /// scheduled connection-lost notification: that is not a lost connection. Neither is the
-/// user turning Bluetooth off or revoking its permission.
+/// user turning Bluetooth off or revoking its permission: the engine is paused meanwhile
+/// (nothing is raised), and a pause longer than five minutes restarts the too-warm stretch.
 @MainActor
 @Observable
 public final class AlertCoordinator {
@@ -150,6 +151,8 @@ public final class AlertCoordinator {
 
     private func handleState(_ state: ConnectionState, at now: Date, boxChanged: Bool) {
         defer { lastState = state }
+        // Any state other than "Bluetooth off or not allowed" ends a pause, if there was one.
+        if state != .bluetoothOff, state != .unauthorized { engine.resume(at: now) }
         if state == .connected {
             let wasDown = linkDown
             if wasDown {
@@ -162,13 +165,17 @@ public final class AlertCoordinator {
             return
         }
         // The user turning Bluetooth off, or taking its permission away, is not the box
-        // being lost. Whatever was counting is dropped.
+        // being lost. A count for a lost connection is dropped, and the engine is paused: a
+        // box that was too warm before the radio went off is not known to have stayed warm
+        // for a long gap, so that stretch restarts if the radio stays off for more than five
+        // minutes.
         if state == .bluetoothOff || state == .unauthorized {
             if linkDown {
                 linkDown = false
                 engine.reconnected(at: now)
                 notifier.cancelConnectionLost()
             }
+            engine.pause(at: now)
             return
         }
         // Without a saved box, and while idle, there is nothing to lose contact with. A
