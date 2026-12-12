@@ -14,16 +14,32 @@ enum CoolingAction: Equatable {
     case end(CoolingAttributes.ContentState, CoolingDismissal)
 }
 
+/// What the connection to the box is doing, as far as the Live Activity cares.
+enum CoolingLink: Equatable {
+    /// Connected.
+    case up
+    /// Not connected, and has not been since `since`.
+    case down(since: Date)
+    /// Bluetooth is switched off or the permission is gone. Not a blip: nothing will come.
+    case unavailable
+}
+
 /// The rules for the cool-down Live Activity, as a state machine with no ActivityKit in it.
 ///
 /// - It starts only when the user has just changed the temperature or the mode in the app
 ///   (the app is in the foreground then, the only time iOS lets an app start one), the box
 ///   is more than one degree above the target, Live Activities are allowed and switched on.
-/// - It updates when what it shows changes. A new reading goes out at most every 30 seconds;
-///   a new target or mode goes out at once. A quiet box gets a refresh now and then so the
-///   activity is not marked as old while the link is up.
-/// - It ends when the temperature reaches the target, after eight hours, when the box is
-///   forgotten, or when the user switches Live Activities off.
+///   Ending and updating never need the foreground, so they work in a background wake too.
+/// - It updates when what it shows changes. A new reading goes out at most every 30 seconds
+///   (a reading held back goes out at the next chance); a new target, mode or link state goes
+///   out at once. A quiet box gets a refresh now and then so the activity is not marked as
+///   old while the link is up.
+/// - While the link is down it shows "disconnected" with no estimate. It ends when the link
+///   has been down for more than five minutes (the same limit as the connection-lost alert,
+///   so a short Bluetooth blip does not end it), and at once when Bluetooth is switched off
+///   or the permission is taken away. A link that comes back in time resumes the updates.
+/// - It also ends when the temperature reaches the target, after eight hours, when the box
+///   is forgotten, or when the user switches Live Activities off.
 struct CoolingPlanner {
     static let maxDuration: TimeInterval = 8 * 3600
     /// The box must be this many degrees above the target for a cool-down to start.
@@ -33,6 +49,8 @@ struct CoolingPlanner {
     static let heartbeatInterval: TimeInterval = 10 * 60
     /// How long the "target reached" activity stays on the lock screen.
     static let doneVisibleMinutes = 5
+    /// A link that has been down for longer than this ends the activity.
+    static let linkLostAfter: TimeInterval = 5 * 60
 
     struct Session: Equatable {
         var startedAt: Date
@@ -41,6 +59,8 @@ struct CoolingPlanner {
         /// The newest content that was held back by the update limit; it goes out as soon as
         /// the limit allows, so the last step of a fall is never lost.
         var pending: CoolingAttributes.ContentState?
+        /// Since when the link has been down, if it is.
+        var downSince: Date?
     }
 
     private(set) var session: Session?
@@ -56,6 +76,11 @@ struct CoolingPlanner {
     /// Whether a cool-down that began at `startedAt` has run its eight hours.
     static func hasExpired(startedAt: Date, now: Date) -> Bool {
         now.timeIntervalSince(startedAt) >= maxDuration
+    }
+
+    /// Whether a link that went down at `since` has been down long enough to end the activity.
+    static func isLinkLost(since: Date, now: Date) -> Bool {
+        now.timeIntervalSince(since) > linkLostAfter
     }
 
     /// Minutes as shown: exact up to ten, then to the nearest five, so the activity is not
@@ -89,11 +114,14 @@ struct CoolingPlanner {
         return .start(CoolingAttributes(startedAt: now), content)
     }
 
-    /// A new status arrived.
+    /// A new status arrived. A status can only come over a working link, so it also ends a
+    /// period of being down.
     mutating func observe(_ reading: StatusReading, now: Date) -> CoolingAction? {
         guard var session else { return nil }
         let targetChanged = reading.targetC != session.shown.targetC
         let modeChanged = reading.mode != session.shown.mode
+        let linkChanged = session.downSince != nil
+        session.downSince = nil
         // The old readings say little about how the box cools under a new target or mode.
         if targetChanged || modeChanged { estimator.reset() }
         estimator.add(reading.currentC, at: now)
@@ -129,7 +157,8 @@ struct CoolingPlanner {
             self.session = session
             return due ? .update(session.shown) : nil
         }
-        if !targetChanged, !modeChanged, now.timeIntervalSince(session.shownAt) < Self.updateInterval {
+        if !targetChanged, !modeChanged, !linkChanged,
+            now.timeIntervalSince(session.shownAt) < Self.updateInterval {
             // Too soon after the last update: keep it for the next chance.
             session.pending = next
             self.session = session
@@ -142,12 +171,63 @@ struct CoolingPlanner {
         return .update(next)
     }
 
-    /// Called now and then while an activity runs, with whether the link is up.
-    mutating func tick(connected: Bool, now: Date) -> CoolingAction? {
+    /// The link to the box changed. `.down` is reported again and again while the box stays
+    /// away; the earliest `since` counts.
+    mutating func linkChanged(_ link: CoolingLink, now: Date) -> CoolingAction? {
+        guard var session else { return nil }
+        switch link {
+        case .unavailable:
+            // Bluetooth is off or not allowed: nothing more will come, so take the card away.
+            self.session = nil
+            estimator.reset()
+            return .end(Self.disconnected(session.pending ?? session.shown), .immediate)
+
+        case .up:
+            guard session.downSince != nil else { return nil }
+            session.downSince = nil
+            var content = session.shown
+            content.isConnected = true
+            session.shown = content
+            session.shownAt = now
+            session.pending = nil
+            self.session = session
+            return .update(content)
+
+        case .down(let since):
+            guard session.downSince == nil else { return nil }
+            if Self.isLinkLost(since: since, now: now) {
+                self.session = nil
+                estimator.reset()
+                return .end(Self.disconnected(session.shown), .immediate)
+            }
+            // Short blip so far: show it as disconnected, with no estimate (the old readings
+            // do not carry across the gap).
+            estimator.reset()
+            session.downSince = since
+            let content = Self.disconnected(session.pending ?? session.shown)
+            session.shown = content
+            session.shownAt = now
+            session.pending = nil
+            self.session = session
+            return .update(content)
+        }
+    }
+
+    /// Called now and then while an activity runs.
+    mutating func tick(now: Date) -> CoolingAction? {
         guard var session else { return nil }
         if Self.hasExpired(startedAt: session.startedAt, now: now) {
             self.session = nil
             return .end(session.pending ?? session.shown, .immediate)
+        }
+        if let since = session.downSince {
+            // Down for too long: end it, also when this is a background wake.
+            if Self.isLinkLost(since: since, now: now) {
+                self.session = nil
+                estimator.reset()
+                return .end(session.shown, .immediate)
+            }
+            return nil
         }
         // A reading that was held back goes out as soon as the limit allows.
         if let pending = session.pending, now.timeIntervalSince(session.shownAt) >= Self.updateInterval {
@@ -159,7 +239,7 @@ struct CoolingPlanner {
         }
         // The activity is marked as old by the system a while after its last update. Keep it
         // fresh while the box is there to be asked.
-        guard connected, now.timeIntervalSince(session.shownAt) >= Self.heartbeatInterval else { return nil }
+        guard now.timeIntervalSince(session.shownAt) >= Self.heartbeatInterval else { return nil }
         session.shownAt = now
         self.session = session
         return .update(session.shown)
@@ -185,7 +265,18 @@ struct CoolingPlanner {
             return .end(content, .immediate)
         }
         estimator.reset()
-        session = Session(startedAt: attributes.startedAt, shown: content, shownAt: now)
+        // One that was showing "disconnected" starts counting from now: when it dropped is not known.
+        session = Session(
+            startedAt: attributes.startedAt, shown: content, shownAt: now,
+            downSince: content.isConnected ? nil : now
+        )
         return nil
+    }
+
+    private static func disconnected(_ content: CoolingAttributes.ContentState) -> CoolingAttributes.ContentState {
+        var copy = content
+        copy.isConnected = false
+        copy.minutesLeft = nil
+        return copy
     }
 }

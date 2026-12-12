@@ -105,7 +105,10 @@ private struct CoolingEstimate: View {
     let isStale: Bool
 
     var body: some View {
-        if isStale {
+        if !state.isConnected {
+            Text("Frakoblet")
+                .foregroundStyle(PtTheme.warning)
+        } else if isStale {
             Text("Ikke oppdatert")
                 .foregroundStyle(PtTheme.warning)
         } else if !state.isDone, let minutes = state.minutesLeft {
@@ -166,7 +169,7 @@ struct CoolingLockScreenView: View {
             }
             CoolingProgressBar(state: state)
         }
-        .opacity(isStale ? 0.7 : 1)
+        .opacity(isStale || !state.isConnected ? 0.7 : 1)
         .accessibilityElement(children: .combine)
     }
 

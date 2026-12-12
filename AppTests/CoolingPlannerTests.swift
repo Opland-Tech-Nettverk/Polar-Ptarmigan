@@ -82,18 +82,18 @@ struct CoolingUpdateTests {
         var planner = running()
         // 10 seconds after the start: too soon, so it is kept.
         #expect(planner.observe(reading(9), now: at(10)) == nil)
-        #expect(planner.tick(connected: true, now: at(20)) == nil)
-        let sent = planner.tick(connected: true, now: at(31))
+        #expect(planner.tick(now: at(20)) == nil)
+        let sent = planner.tick(now: at(31))
         #expect(sent == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
         // Once sent, it is not sent again.
-        #expect(planner.tick(connected: true, now: at(60)) == nil)
+        #expect(planner.tick(now: at(60)) == nil)
     }
 
     @Test func theNewestHeldBackReadingWins() {
         var planner = running()
         #expect(planner.observe(reading(9), now: at(10)) == nil)
         #expect(planner.observe(reading(8), now: at(15)) == nil)
-        let sent = planner.tick(connected: false, now: at(31))
+        let sent = planner.tick(now: at(31))
         #expect(sent == .update(State(currentC: 8, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
     }
 
@@ -102,7 +102,7 @@ struct CoolingUpdateTests {
         #expect(planner.observe(reading(9), now: at(10)) == nil)
         // Back to what is on the lock screen already: nothing is owed.
         #expect(planner.observe(reading(10), now: at(20)) == nil)
-        #expect(planner.tick(connected: true, now: at(40)) == nil)
+        #expect(planner.tick(now: at(40)) == nil)
     }
 
     @Test func aSteadyStreamOfStatusesRefreshesTheActivityAfterTenMinutes() {
@@ -163,7 +163,7 @@ struct CoolingUpdateTests {
     @Test func nothingHappensWithoutARunningActivity() {
         var planner = CoolingPlanner()
         #expect(planner.observe(reading(9), now: t0) == nil)
-        #expect(planner.tick(connected: true, now: at(3_600)) == nil)
+        #expect(planner.tick(now: at(3_600)) == nil)
         #expect(planner.stop() == nil)
     }
 }
@@ -213,7 +213,7 @@ struct CoolingEndTests {
 
     @Test func theTickEndsItAfterEightHoursEvenWithoutNews() {
         var planner = running()
-        guard case .end(_, .immediate)? = planner.tick(connected: true, now: at(8 * 3_600 + 1)) else {
+        guard case .end(_, .immediate)? = planner.tick(now: at(8 * 3_600 + 1)) else {
             Issue.record("expected the activity to end")
             return
         }
@@ -251,16 +251,11 @@ struct CoolingEndTests {
 struct CoolingHeartbeatAndAdoptTests {
     @Test func aQuietBoxIsRefreshedEveryTenMinutesWhileConnected() {
         var planner = running()
-        #expect(planner.tick(connected: true, now: at(60)) == nil)
+        #expect(planner.tick(now: at(60)) == nil)
         let shown = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")
-        #expect(planner.tick(connected: true, now: at(10 * 60)) == .update(shown))
+        #expect(planner.tick(now: at(10 * 60)) == .update(shown))
         // Counted from that refresh.
-        #expect(planner.tick(connected: true, now: at(15 * 60)) == nil)
-    }
-
-    @Test func aLostBoxIsNotRefreshed() {
-        var planner = running()
-        #expect(planner.tick(connected: false, now: at(30 * 60)) == nil)
+        #expect(planner.tick(now: at(15 * 60)) == nil)
     }
 
     @Test func anActivityFromAnEarlierRunIsTakenOver() {
@@ -296,5 +291,112 @@ struct CoolingProgressTests {
         #expect(CoolingProgress.fraction(start: 8, current: 11, target: 2) == 0)
         // A start at or below the target has nothing to measure.
         #expect(CoolingProgress.fraction(start: 2, current: 5, target: 2) == 0)
+    }
+}
+
+struct CoolingLinkTests {
+    private let connected = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")
+    private let disconnected = State(currentC: 10, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX", isConnected: false)
+
+    @Test func aShortBlipShowsDisconnectedAndKeepsTheActivity() {
+        var planner = running()
+        #expect(planner.linkChanged(.down(since: at(60)), now: at(60)) == .update(disconnected))
+        #expect(planner.isActive)
+        // Four minutes fifty-nine seconds after it dropped: still there, and not refreshed.
+        #expect(planner.tick(now: at(60 + 299)) == nil)
+        #expect(planner.isActive)
+    }
+
+    @Test func aBlipHidesTheEstimate() {
+        var planner = running(from: 10)
+        for (minute, current) in [(2.0, 9), (4, 8), (6, 7)] {
+            _ = planner.observe(reading(current), now: at(minute * 60))
+        }
+        guard case .update(let state)? = planner.linkChanged(.down(since: at(400)), now: at(400)) else {
+            Issue.record("expected an update")
+            return
+        }
+        #expect(!state.isConnected)
+        #expect(state.minutesLeft == nil)
+        #expect(state.currentC == 7)
+    }
+
+    @Test func aLinkDownForMoreThanFiveMinutesEndsIt() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(60)), now: at(60))
+        #expect(planner.tick(now: at(60 + 300)) == nil)
+        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected, .immediate))
+        #expect(!planner.isActive)
+    }
+
+    @Test func reconnectingInTimeResumesTheUpdates() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(60)), now: at(60))
+        #expect(planner.linkChanged(.up, now: at(250)) == .update(connected))
+        // Nothing to undo once it is up again.
+        #expect(planner.linkChanged(.up, now: at(260)) == nil)
+        // And it ends on the target as usual, long after the blip.
+        #expect(planner.tick(now: at(60 + 301)) == nil)
+        let next = planner.observe(reading(9), now: at(400))
+        #expect(next == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
+    }
+
+    @Test func aStatusAfterABlipResumesAtOnce() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(60)), now: at(60))
+        // Within the half minute that normally holds updates back: the link state is news.
+        let action = planner.observe(reading(9), now: at(70))
+        #expect(action == .update(State(currentC: 9, targetC: 2, startC: 10, minutesLeft: nil, mode: "MAX")))
+        #expect(planner.tick(now: at(60 + 301)) == nil)
+    }
+
+    @Test func bluetoothOffOrNoPermissionEndsItAtOnce() {
+        var planner = running()
+        #expect(planner.linkChanged(.unavailable, now: at(30)) == .end(disconnected, .immediate))
+        #expect(!planner.isActive)
+    }
+
+    @Test func theEarliestTimeOfALinkDownCounts() {
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(60)), now: at(60))
+        // Reported again while the box stays away (connecting, busy ...): no new clock.
+        #expect(planner.linkChanged(.down(since: at(200)), now: at(200)) == nil)
+        #expect(planner.tick(now: at(60 + 301)) == .end(disconnected, .immediate))
+    }
+
+    @Test func aLinkThatWasDownForLongBeforeItWasNoticedEndsAtOnce() {
+        var planner = running()
+        #expect(planner.linkChanged(.down(since: at(-400)), now: at(0)) == .end(disconnected, .immediate))
+        #expect(!planner.isActive)
+    }
+
+    @Test func endingNeedsNoForeground() {
+        // The planner is given no foreground information for ending: only starting asks for it.
+        var planner = running()
+        _ = planner.linkChanged(.down(since: at(0)), now: at(0))
+        guard case .end(_, .immediate)? = planner.tick(now: at(301)) else {
+            Issue.record("expected the activity to end")
+            return
+        }
+        // And a new one cannot be started from the background afterwards.
+        let again = planner.userChangedSetting(
+            reading(9), enabled: true, systemAllows: true, isForeground: false, now: at(400)
+        )
+        #expect(again == nil)
+    }
+
+    @Test func nothingHappensToLinkChangesWithoutAnActivity() {
+        var planner = CoolingPlanner()
+        #expect(planner.linkChanged(.down(since: t0), now: t0) == nil)
+        #expect(planner.linkChanged(.unavailable, now: t0) == nil)
+        #expect(planner.linkChanged(.up, now: t0) == nil)
+    }
+
+    @Test func anAdoptedActivityThatShowedDisconnectedCountsFromNow() {
+        var planner = CoolingPlanner()
+        let attributes = CoolingAttributes(startedAt: at(-600))
+        #expect(planner.adopt(attributes, content: disconnected, now: t0) == nil)
+        #expect(planner.tick(now: at(300)) == nil)
+        #expect(planner.tick(now: at(301)) == .end(disconnected, .immediate))
     }
 }

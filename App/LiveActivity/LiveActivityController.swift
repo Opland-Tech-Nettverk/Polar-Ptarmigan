@@ -69,6 +69,7 @@ final class LiveActivityController {
                 host.end(content, dismissal: .immediate)
             }
         }
+        syncLink()
         updateTicker()
         track()
     }
@@ -92,6 +93,7 @@ final class LiveActivityController {
 
     private func track() {
         withObservationTracking {
+            _ = connection.state
             _ = connection.statusSequence
             _ = connection.hasFreshStatus
             _ = connection.savedFridge
@@ -109,11 +111,31 @@ final class LiveActivityController {
             perform(planner.stop())
             return
         }
+        syncLink()
         guard connection.statusSequence != lastSequence else { return }
         lastSequence = connection.statusSequence
         // The status the connection keeps from before a drop is not news.
         guard connection.hasFreshStatus, let status = connection.status else { return }
         perform(planner.observe(StatusReading(status), now: now()))
+    }
+
+    /// Tells the planner what the link is doing. Ending needs no foreground, so this also
+    /// takes the card away in a background wake.
+    private func syncLink() {
+        let link: CoolingLink
+        switch connection.state {
+        case .connected:
+            link = .up
+        case .bluetoothOff, .unauthorized:
+            link = .unavailable
+        case .disconnected(let since):
+            link = .down(since: since)
+        case .connecting, .scanning, .busy, .idle:
+            // Not connected, and not known since when: count from now. The planner keeps the
+            // earliest time it has been given.
+            link = .down(since: now())
+        }
+        perform(planner.linkChanged(link, now: now()))
     }
 
     // MARK: Carrying out
@@ -155,6 +177,7 @@ final class LiveActivityController {
     }
 
     private func tick() {
-        perform(planner.tick(connected: connection.state == .connected, now: now()))
+        syncLink()
+        perform(planner.tick(now: now()))
     }
 }

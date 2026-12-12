@@ -14,6 +14,8 @@ struct CoolingAttributes: ActivityAttributes, Equatable {
         var minutesLeft: Int?
         /// "ECO" or "MAX", or `nil` when not known.
         var mode: String?
+        /// The link to the box is up. While it is not, the card says so and shows no estimate.
+        var isConnected: Bool = true
 
         /// The target is reached.
         var isDone: Bool { currentC <= targetC }
