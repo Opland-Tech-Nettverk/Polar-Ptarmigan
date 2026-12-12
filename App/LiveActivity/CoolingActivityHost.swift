@@ -1,0 +1,104 @@
+import ActivityKit
+import Foundation
+
+/// The part of ActivityKit the controller uses, so the controller does not depend on it.
+@MainActor
+protocol CoolingActivityHost: AnyObject {
+    /// The system lets this app show Live Activities (the user has not switched them off).
+    var isAvailable: Bool { get }
+    /// Called when the user dismisses the activity or the system ends it.
+    var onEndedBySystem: (@MainActor () -> Void)? { get set }
+
+    /// The activity left over from an earlier run, if there is one. Any further ones are ended.
+    func adoptExisting() -> (CoolingAttributes, CoolingAttributes.ContentState)?
+    func request(_ attributes: CoolingAttributes, content: CoolingAttributes.ContentState) throws
+    func update(_ content: CoolingAttributes.ContentState)
+    func end(_ content: CoolingAttributes.ContentState, dismissal: CoolingDismissal)
+}
+
+/// ActivityKit's side: one activity at a time, with its calls kept in order.
+@MainActor
+final class ActivityKitHost: CoolingActivityHost {
+    /// The system marks an activity as old this long after its last update.
+    static let staleAfter: TimeInterval = 25 * 60
+
+    var onEndedBySystem: (@MainActor () -> Void)?
+
+    private var activity: Activity<CoolingAttributes>?
+    private var tail: Task<Void, Never>?
+    private var watcher: Task<Void, Never>?
+
+    var isAvailable: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    func adoptExisting() -> (CoolingAttributes, CoolingAttributes.ContentState)? {
+        let running = Activity<CoolingAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
+        guard let first = running.first else { return nil }
+        for extra in running.dropFirst() {
+            Task { await extra.end(nil, dismissalPolicy: .immediate) }
+        }
+        activity = first
+        watch(first)
+        return (first.attributes, first.content.state)
+    }
+
+    func request(_ attributes: CoolingAttributes, content: CoolingAttributes.ContentState) throws {
+        let started = try Activity.request(
+            attributes: attributes,
+            content: ActivityContent(state: content, staleDate: Self.staleDate()),
+            pushType: nil
+        )
+        activity = started
+        watch(started)
+    }
+
+    func update(_ content: CoolingAttributes.ContentState) {
+        guard let activity else { return }
+        let stale = Self.staleDate()
+        enqueue { await activity.update(ActivityContent(state: content, staleDate: stale)) }
+    }
+
+    func end(_ content: CoolingAttributes.ContentState, dismissal: CoolingDismissal) {
+        guard let activity else { return }
+        // Let go of it now: a new activity may be requested before this one has finished ending.
+        self.activity = nil
+        watcher?.cancel()
+        let dismissAt = Date().addingTimeInterval(TimeInterval(minutes(of: dismissal) * 60))
+        enqueue {
+            let policy: ActivityUIDismissalPolicy = dismissal == .immediate ? .immediate : .after(dismissAt)
+            await activity.end(ActivityContent(state: content, staleDate: nil), dismissalPolicy: policy)
+        }
+    }
+
+    // MARK: Private
+
+    private static func staleDate() -> Date { Date().addingTimeInterval(staleAfter) }
+
+    private func minutes(of dismissal: CoolingDismissal) -> Int {
+        if case .afterMinutes(let minutes) = dismissal { return minutes }
+        return 0
+    }
+
+    private func enqueue(_ work: @escaping @Sendable () async -> Void) {
+        let previous = tail
+        tail = Task {
+            await previous?.value
+            await work()
+        }
+    }
+
+    private func watch(_ activity: Activity<CoolingAttributes>) {
+        watcher?.cancel()
+        let id = activity.id
+        watcher = Task { @MainActor [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard state == .ended || state == .dismissed else { continue }
+                // An activity this app has already let go of ending is not news.
+                if self?.activity?.id == id {
+                    self?.activity = nil
+                    self?.onEndedBySystem?()
+                }
+                return
+            }
+        }
+    }
+}

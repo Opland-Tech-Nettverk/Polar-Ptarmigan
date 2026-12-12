@@ -18,11 +18,6 @@ func spokenDegrees(_ celsius: Int) -> String {
     String(localized: mainText("\(celsius) grader"))
 }
 
-extension PtTheme {
-    /// Good news, #3DDC97.
-    static let success = Color(red: 0x3D / 255, green: 0xDC / 255, blue: 0x97 / 255)
-}
-
 extension LinkBadge {
     var title: LocalizedStringResource {
         switch self {

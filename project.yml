@@ -28,6 +28,7 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: App
+      - path: Shared
     dependencies:
       - package: FridgeKit
         product: FridgeProtocol
@@ -47,6 +48,11 @@ targets:
         CFBundleDisplayName: Ptarmigan
         PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: $(PTARMIGAN_BUNDLE_PREFIX)
+            CFBundleURLSchemes:
+              - ptarmigan
         UIBackgroundModes:
           - bluetooth-central
         NSBluetoothAlwaysUsageDescription: Ptarmigan bruker Bluetooth for å koble til kjøleboksen og vise og styre temperaturen.
@@ -64,6 +70,7 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: Widget
+      - path: Shared
     entitlements:
       path: Generated/PtarmiganWidget.entitlements
       properties:

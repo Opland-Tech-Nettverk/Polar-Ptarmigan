@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Colours shared by the app's screens. Glass takes its tint from what is
+/// Colours shared by the app's screens, the widget and the Live Activity (this file is
+/// compiled into both the app and the widget extension). Glass takes its tint from what is
 /// behind it, so the calm dark base and the faint cold light live here.
 enum PtTheme {
     /// The app background, #0B0F15.
@@ -9,6 +10,8 @@ enum PtTheme {
     static let accent = Color(red: 0x5A / 255, green: 0xB2 / 255, blue: 0xFF / 255)
     /// Warnings, #FFB547.
     static let warning = Color(red: 0xFF / 255, green: 0xB5 / 255, blue: 0x47 / 255)
+    /// Good news, #3DDC97.
+    static let success = Color(red: 0x3D / 255, green: 0xDC / 255, blue: 0x97 / 255)
     /// Dark text on an accent-coloured button, #0B1622.
     static let onAccent = Color(red: 0x0B / 255, green: 0x16 / 255, blue: 0x22 / 255)
     /// Behind the icon in the scan animation and in list rows, #14324D.

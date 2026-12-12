@@ -14,11 +14,13 @@ struct SettingsView: View {
     let presets: PresetStore
     let alerts: AlertCoordinator
     let notifier: Notifier
+    let liveActivity: LiveActivityController
     let onOpenDiagnostics: () -> Void
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorization: NotificationAuthorization = .allowed
+    @State private var activitiesAllowed = true
     @State private var confirmingForget = false
     @State private var taps = TapSequenceDetector()
     /// Counts resets of the quick picks, so a name being edited gives way to the defaults.
@@ -31,12 +33,14 @@ struct SettingsView: View {
         presets: PresetStore,
         alerts: AlertCoordinator,
         notifier: Notifier,
+        liveActivity: LiveActivityController,
         onOpenDiagnostics: @escaping () -> Void = {}
     ) {
         self.connection = connection
         self.presets = presets
         self.alerts = alerts
         self.notifier = notifier
+        self.liveActivity = liveActivity
         self.onOpenDiagnostics = onOpenDiagnostics
     }
 
@@ -45,6 +49,7 @@ struct SettingsView: View {
             GlassEffectContainer {
                 VStack(alignment: .leading, spacing: 12) {
                     alertsSection
+                    liveActivitySection
                     presetsSection
                     boxSection
                     aboutSection
@@ -58,10 +63,16 @@ struct SettingsView: View {
         .background { PtBackdrop() }
         .navigationTitle(Text("Innstillinger", tableName: "Settings"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await refreshAuthorization(askingIfUndecided: true) }
+        .task {
+            activitiesAllowed = liveActivity.systemAllows
+            await refreshAuthorization(askingIfUndecided: true)
+        }
         // The user may have changed the permission in the system's Settings.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refreshAuthorization(askingIfUndecided: true) } }
+            if phase == .active {
+                activitiesAllowed = liveActivity.systemAllows
+                Task { await refreshAuthorization(askingIfUndecided: true) }
+            }
         }
         .confirmationDialog(
             Text("Glem kjøleboksen?", tableName: "Settings"),
@@ -173,6 +184,62 @@ struct SettingsView: View {
 
     private func openNotificationSettings() {
         if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+    }
+
+    // MARK: Live Activity
+
+    private var liveActivitySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Låseskjerm", tableName: "Settings"))
+            SettingsCard {
+                Toggle(isOn: Bindable(liveActivity).isEnabled) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Live Activity under nedkjøling", tableName: "Settings")
+                            .font(.body)
+                        Text("Viser temperaturen på låseskjermen mens boksen kjøler ned", tableName: "Settings")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tint(PtTheme.success)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 44)
+                if liveActivity.isEnabled, !activitiesAllowed {
+                    Divider()
+                    liveActivityHint
+                }
+            }
+        }
+    }
+
+    private var liveActivityHint: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(
+                    "Live Activities er slått av for \(FridgeDisplay.appName). Slå dem på i Innstillinger for å se nedkjølingen på låseskjermen.",
+                    tableName: "Settings"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: "lock.display")
+                    .foregroundStyle(PtTheme.warning)
+            }
+            Button(action: openAppSettings) {
+                Text("Åpne Innstillinger", tableName: "Settings")
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func openAppSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 
     // MARK: Quick picks
