@@ -7,6 +7,8 @@ import FridgeProtocol
 // `statusFrame` from the frame format, not captured from a real box.
 
 private let fridgeName = "SZ_SNM0A1B2C3D4E5F"
+private let fridgeHex = "0A1B2C3D4E5F"
+private let secondName = "SZ_SNM0F1E2D3C4B5A"
 private let fridgeID = UUID(uuidString: "6E0C2A51-3B7D-4F1A-9C2E-0A1B2C3D4E5F")!
 private let otherID = UUID(uuidString: "0F9E8D7C-6B5A-4932-8170-FEDCBA987654")!
 
@@ -15,18 +17,27 @@ private func syntheticMac(_ name: String = fridgeName) -> MacAddress {
     return mac
 }
 
-/// A v1 status frame (9-byte payload) with a correct checksum.
-private func statusFrame(
-    current: Int, target: Int, modeByte: UInt8 = 0x03, protection: UInt8 = 0x01, notify: Bool = false
-) -> [UInt8] {
-    let payload: [UInt8] = [
-        notify ? 0x02 : 0x01, 0x00, UInt8(bitPattern: Int8(current)), 0x00,
-        protection, UInt8(bitPattern: Int8(target)), 0x00, 0x00, modeByte,
-    ]
+/// Wraps `payload` in a frame with a correct checksum.
+private func frame(_ payload: [UInt8]) -> [UInt8] {
     var bytes: [UInt8] = [0x68, UInt8(payload.count)] + payload
     bytes.append(bytes.reduce(0, &+))
     bytes.append(0x16)
     return bytes
+}
+
+/// A v1 status frame (9-byte payload).
+private func statusFrame(
+    current: Int, target: Int, modeByte: UInt8 = 0x03, protection: UInt8 = 0x01, notify: Bool = false
+) -> [UInt8] {
+    frame([
+        notify ? 0x02 : 0x01, 0x00, UInt8(bitPattern: Int8(current)), 0x00,
+        protection, UInt8(bitPattern: Int8(target)), 0x00, 0x00, modeByte,
+    ])
+}
+
+/// A status frame of an unknown layout (11-byte payload, version byte 7).
+private func otherVersionFrame(current: Int, target: Int) -> [UInt8] {
+    frame([0x02, 0x00, UInt8(bitPattern: Int8(current)), 0x00, 0x00, UInt8(bitPattern: Int8(target)), 0, 0, 0, 0, 0x07])
 }
 
 // MARK: Test doubles
@@ -44,6 +55,8 @@ final class FakeCentral: BLECentral {
     private(set) var state: CentralState = .unknown
     /// Peripherals `retrieve` can find (the system remembers them).
     var known: Set<UUID> = []
+    /// Whether connected boxes expose a writable command characteristic.
+    var writable = true
     private(set) var events: [Event] = []
 
     var writes: [FridgeCommand] {
@@ -63,6 +76,7 @@ final class FakeCentral: BLECentral {
     func cancelConnection(_ peripheral: UUID) { events.append(.cancel(peripheral)) }
     func readStatus(_ peripheral: UUID) { events.append(.readStatus(peripheral)) }
     func subscribe(_ peripheral: UUID) { events.append(.subscribe(peripheral)) }
+    func canWrite(_ peripheral: UUID) -> Bool { writable }
     func write(_ command: FridgeCommand, mac: MacAddress, to peripheral: UUID) {
         events.append(.write(command, mac, peripheral))
         // The real adapter reports the bytes it put on the air; mimic that for the log.
@@ -74,12 +88,16 @@ final class FakeCentral: BLECentral {
         state = newState
         delegate?.centralDidUpdateState(newState)
     }
+    func restore(_ ids: [UUID]) { delegate?.centralDidRestore(ids) }
     func advertise(_ name: String?, id: UUID = fridgeID, rssi: Int = -60) {
         delegate?.centralDidDiscover(Advertisement(id: id, name: name, rssi: rssi))
     }
     func becomeReady(_ id: UUID = fridgeID) { delegate?.centralDidConnect(id) }
     func failToConnect(_ id: UUID = fridgeID) { delegate?.centralDidFailToConnect(id) }
     func disconnect(_ id: UUID = fridgeID) { delegate?.centralDidDisconnect(id) }
+    func fail(_ operation: BLEOperation, id: UUID = fridgeID) {
+        delegate?.centralDidFail(operation, peripheral: id, message: "synthetic error")
+    }
     func deliver(_ bytes: [UInt8], from source: ValueSource = .notification, id: UUID = fridgeID) {
         delegate?.centralDidReceive(bytes, from: source, peripheral: id)
     }
@@ -130,21 +148,29 @@ private func settle(until condition: () -> Bool) async -> Bool {
 }
 
 @MainActor
-private struct Harness {
+private final class Harness {
     let central = FakeCentral()
     let clock = ManualClock()
-    let suite = "ptarmigan-tests-\(UUID().uuidString)"
+    let suite: String
     let defaults: UserDefaults
     let connection: FridgeConnection
 
-    init(savedFridge: Bool = false, defaults existing: UserDefaults? = nil) {
-        defaults = existing ?? UserDefaults(suiteName: suite)!
+    /// - Parameters:
+    ///   - suite: reuse another harness's storage, to simulate a relaunch.
+    init(savedFridge: Bool = false, verifiedMac: String? = nil, suite: String? = nil) {
+        self.suite = suite ?? "ptarmigan-tests-\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: self.suite)!
         if savedFridge {
             defaults.set(fridgeID.uuidString, forKey: "fridge.id")
-            defaults.set("0A1B2C3D4E5F", forKey: "fridge.mac")
+            defaults.set(fridgeHex, forKey: "fridge.mac")
             defaults.set(fridgeName, forKey: "fridge.name")
         }
+        if let verifiedMac { defaults.set(verifiedMac, forKey: "fridge.verifiedMac") }
         connection = FridgeConnection(central: central, defaults: defaults, clock: clock)
+    }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
     /// Powers on, picks the synthetic box and brings the link up.
@@ -155,6 +181,16 @@ private struct Harness {
         central.advertise(fridgeName)
         connection.choose(connection.discovered[0])
         central.becomeReady()
+    }
+
+    /// Sends `command` to a box that never answers, running every timeout.
+    func sendUnanswered(_ command: FridgeCommand) async -> SendResult {
+        let task = Task { await connection.send(command) }
+        for _ in 0..<10 {
+            for _ in 0..<200 { await Task.yield() }
+            clock.advance(by: 5)
+        }
+        return await task.value
     }
 }
 
@@ -192,6 +228,38 @@ private struct Harness {
         #expect(h.connection.state == .scanning)
     }
 
+    @Test func stopScanEndsUserScan() {
+        let h = Harness()
+        h.central.setState(.poweredOn)
+        h.connection.startScan()
+        h.connection.stopScan()
+        #expect(h.central.count(.stopScan) == 1)
+        #expect(h.connection.state == .idle)
+        h.connection.stopScan() // nothing left to stop
+        #expect(h.central.count(.stopScan) == 1)
+    }
+
+    @Test func stopScanKeepsTheReconnectScan() {
+        let h = Harness(savedFridge: true)
+        h.central.setState(.poweredOn) // not retrievable: scanning for the saved box
+        h.connection.startScan()
+        h.connection.stopScan()
+        #expect(h.central.count(.stopScan) == 0)
+        h.central.advertise(fridgeName, id: otherID)
+        #expect(h.central.events.contains(.connect(otherID)))
+    }
+
+    @Test func userScanResumesAfterBluetoothToggle() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        h.connection.startScan()
+        #expect(h.central.count(.startScan) == 1)
+        h.central.setState(.poweredOff)
+        h.central.setState(.poweredOn)
+        #expect(h.central.count(.startScan) == 2)
+    }
+
     @Test func connectsReadsAndSubscribes() {
         let h = Harness()
         h.central.setState(.poweredOn)
@@ -204,7 +272,7 @@ private struct Harness {
         #expect(h.central.events.contains(.connect(fridgeID)))
         #expect(h.connection.state == .connecting)
         #expect(h.defaults.string(forKey: "fridge.id") == fridgeID.uuidString)
-        #expect(h.defaults.string(forKey: "fridge.mac") == "0A1B2C3D4E5F")
+        #expect(h.defaults.string(forKey: "fridge.mac") == fridgeHex)
         #expect(h.defaults.string(forKey: "fridge.name") == fridgeName)
 
         h.central.becomeReady()
@@ -216,6 +284,21 @@ private struct Harness {
         #expect(h.connection.status?.currentC == 9)
         #expect(h.connection.status?.targetC == 4)
         #expect(h.connection.control == .unverified)
+    }
+
+    @Test func choosingAnotherBoxCancelsTheFirst() {
+        let h = Harness()
+        h.connected()
+        h.central.known.insert(otherID)
+        h.connection.startScan()
+        h.central.advertise(secondName, id: otherID)
+        h.connection.choose(h.connection.discovered[0])
+        #expect(h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.central.events.contains(.connect(otherID)))
+        #expect(h.connection.savedFridge?.mac == syntheticMac(secondName))
+        // The old box can no longer move the state.
+        h.central.becomeReady(fridgeID)
+        #expect(h.connection.state == .connecting)
     }
 
     @Test func savedFridgeConnectsOnLaunch() {
@@ -242,6 +325,17 @@ private struct Harness {
         #expect(h.central.events.contains(.stopScan))
         #expect(h.central.events.contains(.connect(otherID)))
         #expect(h.defaults.string(forKey: "fridge.id") == otherID.uuidString)
+    }
+
+    @Test func restoredConnectionToAnotherBoxIsCancelled() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.restore([otherID, fridgeID])
+        #expect(!h.central.events.contains(.cancel(otherID))) // radio not on yet
+        h.central.setState(.poweredOn)
+        #expect(h.central.count(.cancel(otherID)) == 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.central.events.contains(.connect(fridgeID)))
     }
 
     @Test func reconnectsAfterDisconnect() {
@@ -285,6 +379,32 @@ private struct Harness {
         #expect(h.connection.state == .connected)
     }
 
+    @Test func failedAttemptsBackOff() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        var connects = 1
+        // 2, 4, 8, 16, then capped at 30 seconds.
+        for delay in [2.0, 4, 8, 16, 30, 30] {
+            h.central.failToConnect()
+            h.clock.advance(by: delay - 0.1)
+            #expect(h.central.count(.connect(fridgeID)) == connects)
+            h.clock.advance(by: 0.1)
+            connects += 1
+            #expect(h.central.count(.connect(fridgeID)) == connects)
+        }
+
+        // A drop before the link was ready (failed discovery) also backs off.
+        h.central.becomeReady()
+        h.central.disconnect()
+        connects += 1 // a drop after a working link reconnects at once
+        #expect(h.central.count(.connect(fridgeID)) == connects)
+        h.central.disconnect()
+        #expect(h.central.count(.connect(fridgeID)) == connects)
+        h.clock.advance(by: 2)
+        #expect(h.central.count(.connect(fridgeID)) == connects + 1)
+    }
+
     @Test func bluetoothOffAndUnauthorized() {
         let h = Harness(savedFridge: true)
         h.central.setState(.poweredOff)
@@ -312,6 +432,17 @@ private struct Harness {
         #expect(h.connection.state == .connected)
     }
 
+    @Test func resettingRetrievesThePeripheralAgain() {
+        let h = Harness()
+        h.connected()
+        #expect(h.central.count(.retrieve(fridgeID)) == 1)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .bluetoothOff)
+        h.central.setState(.poweredOn)
+        #expect(h.central.count(.retrieve(fridgeID)) == 2)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+    }
+
     @Test func forgetClearsEverything() {
         let h = Harness()
         h.connected()
@@ -321,16 +452,16 @@ private struct Harness {
         #expect(h.connection.savedFridge == nil)
         #expect(h.connection.status == nil)
         #expect(h.connection.state == .idle)
-        #expect(h.defaults.string(forKey: "fridge.id") == nil)
-        #expect(h.defaults.string(forKey: "fridge.mac") == nil)
-        #expect(h.defaults.string(forKey: "fridge.name") == nil)
+        for key in ["fridge.id", "fridge.mac", "fridge.name", "fridge.verifiedMac"] {
+            #expect(h.defaults.string(forKey: key) == nil)
+        }
 
         // Nothing reconnects after the box is forgotten.
         h.central.disconnect()
         #expect(h.central.count(.connect(fridgeID)) == 1)
     }
 
-    // MARK: Frames
+    // MARK: Frames and log
 
     @Test func splitAndJoinedNotifications() {
         let h = Harness()
@@ -348,14 +479,27 @@ private struct Harness {
         #expect(h.connection.status?.currentC == 7)
         #expect(h.connection.status?.targetC == 3)
 
-        // A frame with a bad checksum is dropped without touching the status.
+        // A frame with a bad checksum is dropped without touching the status, but logged.
         var broken = statusFrame(current: 1, target: 1, notify: true)
         broken[broken.count - 2] &+= 1
         h.central.deliver(broken)
         #expect(h.connection.status?.currentC == 7)
 
-        let incoming = h.connection.log.filter { $0.direction == .incoming }.map(\.bytes)
-        #expect(incoming == [first, second, third])
+        let frames = h.connection.log.filter { $0.direction == .incoming && $0.note == nil }.map(\.bytes)
+        #expect(frames == [first, second, third])
+        let rejected = h.connection.log.filter { $0.note == "rejected" }
+        #expect(rejected.map(\.bytes) == [broken])
+        #expect(rejected.first?.direction == .incoming)
+    }
+
+    @Test func noiseAroundAFrameIsLoggedAsRejected() {
+        let h = Harness()
+        h.connected()
+        let status = statusFrame(current: 5, target: 4, notify: true)
+        h.central.deliver([0xFF, 0x00] + status + [0x01])
+        #expect(h.connection.status?.currentC == 5)
+        let entries = h.connection.log.map { [$0.note ?? "frame": $0.bytes] }
+        #expect(entries == [["rejected": [0xFF, 0x00]], ["frame": status], ["rejected": [0x01]]])
     }
 
     @Test func ignoresDataFromOtherPeripherals() {
@@ -377,6 +521,31 @@ private struct Harness {
         #expect(h.connection.log.last?.time == h.clock.now)
     }
 
+    @Test func failedSubscriptionFallsBackToPolling() {
+        let h = Harness()
+        h.connected()
+        #expect(h.central.count(.readStatus(fridgeID)) == 1)
+        h.central.fail(.subscribe)
+        #expect(h.connection.log.last?.direction == .event)
+        #expect(h.connection.log.last?.note?.contains("notifications failed") == true)
+        h.clock.advance(by: 15)
+        #expect(h.central.count(.readStatus(fridgeID)) == 2)
+        h.clock.advance(by: 15)
+        #expect(h.central.count(.readStatus(fridgeID)) == 3)
+
+        h.central.disconnect()
+        h.clock.advance(by: 60)
+        #expect(h.central.count(.readStatus(fridgeID)) == 3)
+    }
+
+    @Test func writeErrorsAreLogged() {
+        let h = Harness()
+        h.connected()
+        h.central.fail(.write)
+        #expect(h.connection.log.last?.direction == .event)
+        #expect(h.connection.log.last?.note == "write failed: synthetic error")
+    }
+
     // MARK: Sending
 
     @Test func sendConfirmsOnChangedStatus() async {
@@ -388,11 +557,14 @@ private struct Harness {
         #expect(await settle { h.central.writes.count == 1 })
         #expect(h.central.events.last(where: { if case .write = $0 { true } else { false } })
             == .write(.setTemperature(2), syntheticMac(), fridgeID))
+        // A fresh status is requested right after the write.
+        #expect(h.central.events.last == .readStatus(fridgeID))
 
         h.clock.advance(by: 2)
         h.central.deliver(statusFrame(current: 9, target: 2, notify: true))
         #expect(await task.value == .confirmed)
         #expect(h.connection.control == .verified)
+        #expect(h.connection.lastSideEffect == nil)
         #expect(h.central.writes.count == 1)
 
         let outgoing = h.connection.log.filter { $0.direction == .outgoing }.map(\.bytes)
@@ -415,6 +587,42 @@ private struct Harness {
         #expect(await protection.value == .confirmed)
     }
 
+    @Test func commandAlreadyInEffectIsNotWritten() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 2, modeByte: 0x04, protection: 0x02))
+        #expect(await h.connection.send(.setTemperature(2)) == .confirmed)
+        #expect(await h.connection.send(.setMode(.eco, legacy: false)) == .confirmed)
+        #expect(await h.connection.send(.setProtection(.medium)) == .confirmed)
+        #expect(h.central.writes.isEmpty)
+        #expect(h.connection.control == .unverified)
+
+        // On older firmware in ECO there is no MAX switch for a temperature already set.
+        h.central.deliver(statusFrame(current: 9, target: 2, modeByte: 0x01))
+        #expect(await h.connection.send(.setTemperature(2)) == .confirmed)
+        #expect(h.central.writes.isEmpty)
+    }
+
+    @Test func modeCommandsFollowTheReportedCodes() async {
+        let h = Harness()
+        h.connected()
+        // Older firmware: 0 = MAX.
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x00))
+        let eco = Task { await h.connection.send(.setMode(.eco, legacy: false)) }
+        #expect(await settle { h.central.writes.count == 1 })
+        #expect(h.central.writes == [.setMode(.eco, legacy: true)])
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x01, notify: true))
+        #expect(await eco.value == .confirmed)
+
+        // Newer firmware: 4 = ECO.
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x04))
+        let max = Task { await h.connection.send(.setMode(.max, legacy: true)) }
+        #expect(await settle { h.central.writes.count == 2 })
+        #expect(h.central.writes.last == .setMode(.max, legacy: false))
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x03, notify: true))
+        #expect(await max.value == .confirmed)
+    }
+
     @Test func sendRetriesOnceThenFails() async {
         let h = Harness()
         h.connected()
@@ -433,8 +641,11 @@ private struct Harness {
 
         #expect(await task.value == .failed)
         #expect(h.central.writes == [.setTemperature(2), .setTemperature(2)])
+        #expect(h.central.count(.readStatus(fridgeID)) == 3) // after connecting, then after each write
         #expect(h.connection.control == .readOnly)
+        #expect(h.connection.readOnlyReason == .unconfirmed)
         #expect(h.connection.status?.targetC == 4) // status is still shown
+        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == nil) // read-only is never stored
     }
 
     @Test func failureAfterVerificationKeepsControl() async {
@@ -447,12 +658,8 @@ private struct Harness {
         h.central.deliver(statusFrame(current: 9, target: 2, notify: true))
         #expect(await first.value == .confirmed)
 
-        let second = Task { await h.connection.send(.setTemperature(6)) }
-        #expect(await settle { h.central.writes.count == 2 })
-        h.clock.advance(by: 5)
-        #expect(await settle { h.central.writes.count == 3 })
-        h.clock.advance(by: 5)
-        #expect(await second.value == .failed)
+        #expect(await h.sendUnanswered(.setTemperature(6)) == .failed)
+        #expect(h.central.writes.count == 3)
         #expect(h.connection.control == .verified)
     }
 
@@ -506,8 +713,30 @@ private struct Harness {
         h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x00, notify: true))
         #expect(await settle { h.central.writes.count == 2 })
         #expect(h.central.writes == [.setMode(.max, legacy: true), .setTemperature(2)])
+        #expect(h.connection.control == .verified) // the switch already proved control
         h.central.deliver(statusFrame(current: 9, target: 2, modeByte: 0x00, notify: true))
         #expect(await task.value == .confirmed)
+        #expect(h.connection.lastSideEffect == .switchedToMax)
+
+        // The next send clears the note.
+        #expect(await h.connection.send(.setTemperature(2)) == .confirmed)
+        #expect(h.connection.lastSideEffect == nil)
+    }
+
+    @Test func legacySwitchThenFailedTemperatureKeepsControl() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x01))
+        let task = Task { await h.connection.send(.setTemperature(2)) }
+        #expect(await settle { h.central.writes.count == 1 })
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x00, notify: true))
+        #expect(await settle { h.central.writes.count == 2 })
+        h.clock.advance(by: 5)
+        #expect(await settle { h.central.writes.count == 3 })
+        h.clock.advance(by: 5)
+        #expect(await task.value == .failed)
+        #expect(h.connection.control == .verified)
+        #expect(h.connection.lastSideEffect == .switchedToMax) // the box stays in MAX
     }
 
     @Test func newerFirmwareInEcoSendsTemperatureDirectly() async {
@@ -521,24 +750,86 @@ private struct Harness {
         #expect(await task.value == .confirmed)
     }
 
+    @Test func missingCommandCharacteristicIsReadOnly() async {
+        let h = Harness()
+        h.central.writable = false
+        h.connected()
+        #expect(h.connection.control == .readOnly)
+        #expect(h.connection.readOnlyReason == .noCommandCharacteristic)
+        #expect(h.connection.log.last?.direction == .event)
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        #expect(await h.connection.send(.setTemperature(2)) == .failed)
+        #expect(h.central.writes.isEmpty)
+        #expect(h.connection.status?.targetC == 4)
+    }
+
+    @Test func unknownFirmwareCannotConfirmModeOrProtection() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(otherVersionFrame(current: 9, target: 4))
+        #expect(h.connection.status?.version == .other(7))
+        #expect(await h.connection.send(.setMode(.eco, legacy: false)) == .failed)
+        #expect(await h.connection.send(.setProtection(.high)) == .failed)
+        #expect(h.central.writes.isEmpty)
+        #expect(h.connection.control == .unverified)
+    }
+
+    // MARK: Remembered control
+
+    @Test func verifiedControlIsRememberedForTheSameAddress() async {
+        let first = Harness()
+        first.connected()
+        first.central.deliver(statusFrame(current: 9, target: 4))
+        let task = Task { await first.connection.send(.setTemperature(2)) }
+        #expect(await settle { first.central.writes.count == 1 })
+        first.central.deliver(statusFrame(current: 9, target: 2, notify: true))
+        #expect(await task.value == .confirmed)
+        #expect(first.defaults.string(forKey: "fridge.verifiedMac") == fridgeHex)
+
+        // Next launch.
+        let relaunched = Harness(suite: first.suite)
+        #expect(relaunched.connection.control == .verified)
+    }
+
+    @Test func storedVerificationForAnotherAddressIsIgnored() {
+        let h = Harness(savedFridge: true, verifiedMac: "FFEEDDCCBBAA")
+        #expect(h.connection.control == .unverified)
+        let matching = Harness(savedFridge: true, verifiedMac: fridgeHex)
+        #expect(matching.connection.control == .verified)
+    }
+
+    @Test func choosingAnotherAddressClearsVerification() {
+        let h = Harness(savedFridge: true, verifiedMac: fridgeHex)
+        h.central.setState(.poweredOn)
+        h.connection.startScan()
+        h.central.advertise(fridgeName)
+        h.central.advertise(secondName, id: otherID)
+
+        // The same address keeps its verification.
+        h.connection.choose(h.connection.discovered[0])
+        #expect(h.connection.control == .verified)
+        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == fridgeHex)
+
+        h.connection.choose(h.connection.discovered[1])
+        #expect(h.connection.control == .unverified)
+        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == nil)
+    }
+
     // MARK: Write safety
 
     @Test func neverWritesOutsideAllowed() async {
         let h = Harness()
         h.connected()
-        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x01))
         let commands: [FridgeCommand] = [
             .setTemperature(-30), .setTemperature(2), .setMode(.max, legacy: false), .setMode(.eco, legacy: false),
             .setProtection(.low), .setProtection(.medium), .setProtection(.high),
         ]
-        for command in commands {
-            // The box never answers, so every send runs through all its attempts.
-            let task = Task { await h.connection.send(command) }
-            for _ in 0..<10 {
-                for _ in 0..<200 { await Task.yield() }
-                h.clock.advance(by: 5)
+        // Once with older firmware in ECO, once with newer firmware in MAX.
+        for status in [statusFrame(current: 9, target: 4, modeByte: 0x01), statusFrame(current: 9, target: 4)] {
+            h.central.deliver(status)
+            for command in commands {
+                _ = await h.sendUnanswered(command)
             }
-            #expect(await task.value == .failed)
         }
         h.central.disconnect()
         h.central.becomeReady()
@@ -558,7 +849,10 @@ private struct Harness {
                 #expect(commandByte.map { [0x03, 0x04, 0x05].contains($0) } == true)
             }
         }
-        #expect(!h.central.writes.isEmpty)
+        #expect(h.central.writes.contains(.setMode(.max, legacy: true)))
+        #expect(h.central.writes.contains(.setTemperature(-30)))
+        #expect(h.central.writes.contains(.setTemperature(2)))
+        #expect(h.central.writes.contains(.setProtection(.high)))
     }
 
     @Test func onlyTheCommandCharacteristicIsWritable() {

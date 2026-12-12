@@ -75,6 +75,12 @@ public struct Advertisement: Equatable, Sendable {
     }
 }
 
+/// An operation on a connected box that can fail after it was started.
+public enum BLEOperation: Equatable, Sendable {
+    case subscribe
+    case write
+}
+
 /// Events from a `BLECentral`, delivered on the main actor.
 @MainActor
 public protocol BLECentralDelegate: AnyObject {
@@ -87,8 +93,13 @@ public protocol BLECentralDelegate: AnyObject {
     func centralDidDisconnect(_ peripheral: UUID)
     /// Raw bytes as they arrived; a chunk may hold part of a frame or several frames.
     func centralDidReceive(_ bytes: [UInt8], from source: ValueSource, peripheral: UUID)
-    /// The exact bytes written to the command characteristic, for the log.
+    /// The exact bytes handed to CoreBluetooth for the command characteristic, for
+    /// the log. Reported when the write is issued, before the box acknowledges it.
     func centralDidWrite(_ bytes: [UInt8], to peripheral: UUID)
+    /// A subscription or write failed; `message` is for the diagnostics log.
+    func centralDidFail(_ operation: BLEOperation, peripheral: UUID, message: String)
+    /// Peripherals the system handed back on state restoration, before the radio is on.
+    func centralDidRestore(_ peripherals: [UUID])
 }
 
 /// The Bluetooth operations `FridgeConnection` needs, and nothing more.
@@ -111,6 +122,8 @@ public protocol BLECentral: AnyObject {
     func readStatus(_ peripheral: UUID)
     /// Turns on notifications on the notify characteristic (`…cdab12`).
     func subscribe(_ peripheral: UUID)
+    /// `true` when the connected peripheral has a command characteristic that can be written.
+    func canWrite(_ peripheral: UUID) -> Bool
     /// Writes one command to the command characteristic (`…abcd12`).
     func write(_ command: FridgeCommand, mac: MacAddress, to peripheral: UUID)
 }
@@ -189,7 +202,7 @@ final class CoreBluetoothCentral: NSObject, BLECentral {
 
     func cancelConnection(_ peripheral: UUID) {
         characteristics[peripheral] = nil
-        guard let target = peripherals[peripheral] else { return }
+        guard manager.state == .poweredOn, let target = peripherals[peripheral] else { return }
         manager.cancelPeripheralConnection(target)
     }
 
@@ -203,7 +216,25 @@ final class CoreBluetoothCentral: NSObject, BLECentral {
         target.setNotifyValue(true, for: found.notify)
     }
 
+    func canWrite(_ peripheral: UUID) -> Bool {
+        writeTarget(peripheral) != nil
+    }
+
     func write(_ command: FridgeCommand, mac: MacAddress, to peripheral: UUID) {
+        guard let found = writeTarget(peripheral) else { return }
+        let (target, characteristic, kind) = found
+        let bytes = Self.bytes(for: command, mac: mac)
+        let type: CBCharacteristicWriteType = kind == .withResponse ? .withResponse : .withoutResponse
+        // A command frame is at most 14 bytes, below the 20-byte minimum ATT payload,
+        // so it always fits in one write and never needs splitting.
+        assert(bytes.count <= target.maximumWriteValueLength(for: type), "command frame exceeds one write")
+        target.writeValue(Data(bytes), for: characteristic, type: type)
+        delegate?.centralDidWrite(bytes, to: peripheral)
+    }
+
+    /// The command characteristic of a ready peripheral, checked again against the
+    /// write rules, and how to write it.
+    private func writeTarget(_ peripheral: UUID) -> (CBPeripheral, CBCharacteristic, FridgeGATT.WriteKind)? {
         guard
             let target = peripherals[peripheral],
             let characteristic = characteristics[peripheral]?.command,
@@ -212,10 +243,8 @@ final class CoreBluetoothCentral: NSObject, BLECentral {
             let kind = FridgeGATT.writeKind(
                 supportsWrite: characteristic.properties.contains(.write),
                 supportsWriteWithoutResponse: characteristic.properties.contains(.writeWithoutResponse))
-        else { return }
-        let bytes = Self.bytes(for: command, mac: mac)
-        target.writeValue(Data(bytes), for: characteristic, type: kind == .withResponse ? .withResponse : .withoutResponse)
-        delegate?.centralDidWrite(bytes, to: peripheral)
+        else { return nil }
+        return (target, characteristic, kind)
     }
 
     /// The only place a command becomes bytes.
@@ -248,8 +277,12 @@ final class CoreBluetoothCentral: NSObject, BLECentral {
 extension CoreBluetoothCentral: CBCentralManagerDelegate {
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = Self.map(central.state)
+        // Below poweredOff (resetting, unauthorized, unsupported) every peripheral
+        // object from this manager is invalid and must be retrieved again.
+        let invalidatesPeripherals = central.state.rawValue < CBManagerState.poweredOff.rawValue
         MainActor.assumeIsolated {
             if state != .poweredOn { characteristics.removeAll() }
+            if invalidatesPeripherals { peripherals.removeAll() }
             delegate?.centralDidUpdateState(state)
         }
     }
@@ -262,6 +295,7 @@ extension CoreBluetoothCentral: CBCentralManagerDelegate {
                 peripheral.delegate = self
                 peripherals[peripheral.identifier] = peripheral
             }
+            delegate?.centralDidRestore(restored.map(\.identifier))
         }
     }
     #endif
@@ -345,6 +379,42 @@ extension CoreBluetoothCentral: CBPeripheralDelegate {
             let command = found.first(where: { $0.uuid == Self.commandUUID })
             characteristics[id] = Characteristics(status: status, notify: notify, command: command)
             delegate?.centralDidConnect(id)
+        }
+    }
+
+    nonisolated func peripheral(
+        _ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
+        error: (any Error)?
+    ) {
+        guard characteristic.uuid == Self.notifyUUID else { return }
+        let failed = error != nil || !characteristic.isNotifying
+        guard failed else { return }
+        let id = peripheral.identifier
+        let message = error?.localizedDescription ?? "notifications not enabled"
+        MainActor.assumeIsolated {
+            delegate?.centralDidFail(.subscribe, peripheral: id, message: message)
+        }
+    }
+
+    nonisolated func peripheral(
+        _ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: (any Error)?
+    ) {
+        guard let error else { return }
+        let id = peripheral.identifier
+        let message = error.localizedDescription
+        MainActor.assumeIsolated {
+            delegate?.centralDidFail(.write, peripheral: id, message: message)
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        guard invalidatedServices.contains(where: Self.isFridgeService) else { return }
+        let id = peripheral.identifier
+        nonisolated(unsafe) let target = peripheral
+        MainActor.assumeIsolated {
+            // The characteristics are stale; reconnecting discovers them again.
+            characteristics[id] = nil
+            manager.cancelPeripheralConnection(target)
         }
     }
 
