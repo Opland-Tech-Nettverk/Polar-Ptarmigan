@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<title>Polar Ptarmigan</title>
+<defs><clipPath id="badge"><rect width="256" height="256" rx="58"/></clipPath></defs>
+<g clip-path="url(#badge)">
+  <defs>
+    <radialGradient id="lga" cx="0.16" cy="0.08" r="0.75"><stop offset="0" stop-color="#5ab2ff" stop-opacity="0.28"/><stop offset="1" stop-color="#5ab2ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lgb" cx="0.82" cy="1" r="0.7"><stop offset="0" stop-color="#5078ff" stop-opacity="0.18"/><stop offset="1" stop-color="#5078ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="lgc" cx="0.5" cy="0.52" r="0.42"><stop offset="0" stop-color="#8ccaff" stop-opacity="0.10"/><stop offset="1" stop-color="#8ccaff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="#0b0f15"/>
+  <rect width="256" height="256" fill="url(#lga)"/>
+  <rect width="256" height="256" fill="url(#lgb)"/>
+  <rect width="256" height="256" fill="url(#lgc)"/>
+  <g transform="translate(128 132) scale(0.8) translate(-118 -132)"><g>
+    <path d="M70,166 L22,155 Q13,168 22,181 L82,191 Z" fill="#3a4f68"/>
+    <path d="M206,85 L224,92 L206,99 Z" fill="#3a4f68"/>
+    <path d="M155.7,96.3 A29,29 0 0 1 209.3,93.9 C218,105 222,124 220,142 C218,176 186,204 140,206 C100,207 70,192 54,170 C46,158 50,146 58,138 C78,116 112,102 136,100 C146,99 151,98.5 155.7,96.3 Z" fill="#ffffff"/>
+    <path d="M136,154 L160,118 L192,150 Z" fill="#f5f9fd"/>
+    <path d="M136,154 L192,150 L164,182 Z" fill="#e9f1f9"/>
+    <path d="M136,154 L164,182 L108,184 Z" fill="#dfe9f4"/>
+    <path d="M136,154 L108,184 L66,160 Z" fill="#edf3fa"/>
+    <path d="M136,154 L66,160 L100,128 Z" fill="#e3edf7"/>
+    <path d="M136,154 L100,128 L160,118 Z" fill="#d9e9fa"/>
+    <path d="M211,85 L195,80 Q183,85 192,93 L211,97 Z" fill="#141c27"/>
+    <circle cx="195" cy="86" r="4.4" fill="#8ccaff"/>
+    <path d="M182,80 Q195,68 209,79 Q195,75 182,80 Z" fill="#5ab2ff"/>
+  </g></g>
+</g>
+<rect x="1" y="1" width="254" height="254" rx="57" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2"/>
+</svg>

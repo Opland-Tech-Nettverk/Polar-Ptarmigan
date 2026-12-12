@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img">
+<title>Polar Ptarmigan</title>
+<g transform="translate(10 -4)"><defs>
+    <mask id="mono" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <path d="M70,166 L22,155 Q13,168 22,181 L82,191 Z" fill="#fff"/>
+      <path d="M155.7,96.3 A29,29 0 0 1 209.3,93.9 C218,105 222,124 220,142 C218,176 186,204 140,206 C100,207 70,192 54,170 C46,158 50,146 58,138 C78,116 112,102 136,100 C146,99 151,98.5 155.7,96.3 Z" fill="#000" stroke="#000" stroke-width="9" stroke-linejoin="round"/>
+      <path d="M206,85 L224,92 L206,99 Z" fill="#fff"/>
+      <path d="M155.7,96.3 A29,29 0 0 1 209.3,93.9 C218,105 222,124 220,142 C218,176 186,204 140,206 C100,207 70,192 54,170 C46,158 50,146 58,138 C78,116 112,102 136,100 C146,99 151,98.5 155.7,96.3 Z" fill="#fff"/>
+      <path d="M211,85 L195,80 Q183,85 192,93 L211,97 Z" fill="#000"/>
+      <circle cx="195" cy="86" r="4.4" fill="#fff"/>
+      <path d="M182,80 Q195,68 209,79 Q195,75 182,80 Z" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="256" height="256" fill="#ffffff" mask="url(#mono)"/></g>
+</svg>
