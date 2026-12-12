@@ -1,0 +1,512 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "%@ byte" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ byte"
+          }
+        }
+      }
+    },
+    "Appversjon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appversjon"
+          }
+        }
+      }
+    },
+    "Bare les – boksen har ingen kanal for kommandoer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bare les – boksen har ingen kanal for kommandoer"
+          }
+        }
+      }
+    },
+    "Bare les – boksen svarte ikke på kommandoer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bare les – boksen svarte ikke på kommandoer"
+          }
+        }
+      }
+    },
+    "Bekreftet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekreftet"
+          }
+        }
+      }
+    },
+    "Bluetooth er av" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth er av"
+          }
+        }
+      }
+    },
+    "Bluetooth er ikke tillatt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth er ikke tillatt"
+          }
+        }
+      }
+    },
+    "Boks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boks"
+          }
+        }
+      }
+    },
+    "Boksen har ingen kanal for kommandoer. Da hjelper det ikke å teste MAC-adressen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen har ingen kanal for kommandoer. Da hjelper det ikke å teste MAC-adressen."
+          }
+        }
+      }
+    },
+    "Boksen kom ikke tilbake til opprinnelig modus. Sett modus tilbake selv i hovedvisningen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen kom ikke tilbake til opprinnelig modus. Sett modus tilbake selv i hovedvisningen."
+          }
+        }
+      }
+    },
+    "Boksen svarte ikke på kommandoen. MAC-adressen fra navnet ser ikke ut til å stemme." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen svarte ikke på kommandoen. MAC-adressen fra navnet ser ikke ut til å stemme."
+          }
+        }
+      }
+    },
+    "Bytter til motsatt modus og tilbake igjen, og sjekker at boksen følger med. Da vet vi at MAC-adressen fra navnet stemmer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bytter til motsatt modus og tilbake igjen, og sjekker at boksen følger med. Da vet vi at MAC-adressen fra navnet stemmer."
+          }
+        }
+      }
+    },
+    "Del logg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del logg"
+          }
+        }
+      }
+    },
+    "Diagnostikk" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostikk"
+          }
+        }
+      }
+    },
+    "Forbindelsen ble brutt under testen. Prøv igjen når boksen er tilkoblet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forbindelsen ble brutt under testen. Prøv igjen når boksen er tilkoblet."
+          }
+        }
+      }
+    },
+    "Frakoblet, kobler til igjen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frakoblet, kobler til igjen"
+          }
+        }
+      }
+    },
+    "Ikke bekreftet ennå" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke bekreftet ennå"
+          }
+        }
+      }
+    },
+    "Ingen boks valgt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen boks valgt"
+          }
+        }
+      }
+    },
+    "Ingen oppføringer ennå." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen oppføringer ennå."
+          }
+        }
+      }
+    },
+    "Koble til boksen først." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koble til boksen først."
+          }
+        }
+      }
+    },
+    "Kobler til" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kobler til"
+          }
+        }
+      }
+    },
+    "Logg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logg"
+          }
+        }
+      }
+    },
+    "MAC-adresse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC-adresse"
+          }
+        }
+      }
+    },
+    "Opptatt eller utenfor rekkevidde" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opptatt eller utenfor rekkevidde"
+          }
+        }
+      }
+    },
+    "Protokollversjon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokollversjon"
+          }
+        }
+      }
+    },
+    "Ptarmigan diagnostikklogg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan diagnostikklogg"
+          }
+        }
+      }
+    },
+    "Satt tilbake til %@ … bekreftet ✓" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satt tilbake til %@ … bekreftet ✓"
+          }
+        }
+      }
+    },
+    "Satt tilbake til %@ … ikke bekreftet ✗" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Satt tilbake til %@ … ikke bekreftet ✗"
+          }
+        }
+      }
+    },
+    "Sendte %@ … bekreftet ✓" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendte %@ … bekreftet ✓"
+          }
+        }
+      }
+    },
+    "Sendte %@ … ikke bekreftet ✗" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendte %@ … ikke bekreftet ✗"
+          }
+        }
+      }
+    },
+    "Statusen fra denne boksen viser ikke modus, så testen kan ikke bekreftes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statusen fra denne boksen viser ikke modus, så testen kan ikke bekreftes."
+          }
+        }
+      }
+    },
+    "Styring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styring"
+          }
+        }
+      }
+    },
+    "Styring bekreftet – MAC-adressen er riktig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styring bekreftet – MAC-adressen er riktig"
+          }
+        }
+      }
+    },
+    "Søker etter bokser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søker etter bokser"
+          }
+        }
+      }
+    },
+    "Test styring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test styring"
+          }
+        }
+      }
+    },
+    "Tester …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tester …"
+          }
+        }
+      }
+    },
+    "Tilkoblet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilkoblet"
+          }
+        }
+      }
+    },
+    "Tilkobling" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilkobling"
+          }
+        }
+      }
+    },
+    "Tilstand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilstand"
+          }
+        }
+      }
+    },
+    "Trykk «Del logg» under og send loggen, så kan feilen finnes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trykk «Del logg» under og send loggen, så kan feilen finnes."
+          }
+        }
+      }
+    },
+    "Ukjent (ingen status ennå)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukjent (ingen status ennå)"
+          }
+        }
+      }
+    },
+    "Ukjent oppbygging (versjonsbyte %@)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukjent oppbygging (versjonsbyte %@)"
+          }
+        }
+      }
+    },
+    "Venter på første status fra boksen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på første status fra boksen."
+          }
+        }
+      }
+    },
+    "hendelse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hendelse"
+          }
+        }
+      }
+    },
+    "inn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inn"
+          }
+        }
+      }
+    },
+    "ut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ut"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
