@@ -555,6 +555,9 @@ public final class FridgeConnection {
     fileprivate func handleConnect(_ peripheral: UUID) {
         guard peripheral == target else { return }
         connected = peripheral
+        // Whatever status was held from before the link dropped is stale. It stays
+        // visible while disconnected, but must not confirm a send on the new link.
+        status = nil
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()
