@@ -79,33 +79,80 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     #expect(engine.tick(at: at(minutes(20))) == [.tooWarm(currentC: 9, targetC: 6)])
 }
 
-@Test func tooWarmRestartsWhenTheTargetChanges() {
-    var engine = AlertEngine()
-    _ = engine.observe(status(current: 9, target: 6), at: at(0))
-    engine.targetChanged(at: at(minutes(5)))
-    _ = engine.observe(status(current: 9, target: 2), at: at(minutes(5)))
-    // Ten minutes after the first status, but only five after the change.
-    #expect(engine.tick(at: at(minutes(10))).isEmpty)
-    #expect(engine.tick(at: at(minutes(15))) == [.tooWarm(currentC: 9, targetC: 2)])
+@Test func tooWarmStartsDisarmedAtLaunchUnlessNearTheThreshold() {
+    // First status far above the threshold: disarmed, however long it stays that way.
+    var far = AlertEngine()
+    _ = far.observe(status(current: 12, target: 6), at: at(0))
+    #expect(far.tick(at: at(minutes(60))).isEmpty)
+    #expect(far.observe(status(current: 12, target: 6), at: at(minutes(61))).isEmpty)
+    // Once it has come down to target + 3 it is armed and the normal rule applies.
+    _ = far.observe(status(current: 9, target: 6), at: at(minutes(62)))
+    #expect(far.tick(at: at(minutes(71))).isEmpty)
+    #expect(far.tick(at: at(minutes(72))) == [.tooWarm(currentC: 9, targetC: 6)])
+
+    // First status at target + 3: armed at once.
+    var near = AlertEngine()
+    _ = near.observe(status(current: 9, target: 6), at: at(0))
+    #expect(near.tick(at: at(minutes(10))) == [.tooWarm(currentC: 9, targetC: 6)])
+
+    // First status at target + 4: not armed, and stays off while it hovers there.
+    var justOver = AlertEngine()
+    _ = justOver.observe(status(current: 10, target: 6), at: at(0))
+    #expect(justOver.tick(at: at(minutes(30))).isEmpty)
 }
 
-@Test func tooWarmCanBeRaisedAgainForANewTarget() {
+@Test func tooWarmIsOffAfterATargetChangeUntilTheTargetIsReached() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 6, target: 6), at: at(0))
+    engine.targetChanged(at: at(minutes(1)))
+    // A long way down to -18: warm for an hour, no alert.
+    _ = engine.observe(status(current: 6, target: -18), at: at(minutes(1)))
+    #expect(engine.tick(at: at(minutes(30))).isEmpty)
+    _ = engine.observe(status(current: -10, target: -18), at: at(minutes(60)))
+    #expect(engine.tick(at: at(minutes(90))).isEmpty)
+    // Only a status at or below the target arms it; one degree above does not.
+    _ = engine.observe(status(current: -17, target: -18), at: at(minutes(91)))
+    #expect(engine.tick(at: at(minutes(120))).isEmpty)
+    _ = engine.observe(status(current: -18, target: -18), at: at(minutes(121)))
+    // Now the normal rule: target + 3 for ten minutes.
+    _ = engine.observe(status(current: -15, target: -18), at: at(minutes(130)))
+    #expect(engine.tick(at: at(minutes(139))).isEmpty)
+    #expect(engine.tick(at: at(minutes(140))) == [.tooWarm(currentC: -15, targetC: -18)])
+}
+
+@Test func tooWarmIsArmedAtOnceWhenTheTargetIsRaisedAboveTheTemperature() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 4, target: 4), at: at(0))
+    engine.targetChanged(at: at(10))
+    _ = engine.observe(status(current: 4, target: 8), at: at(10))
+    // The box drifts up to target + 3 and stays.
+    _ = engine.observe(status(current: 11, target: 8), at: at(20))
+    #expect(engine.tick(at: at(20 + minutes(10))) == [.tooWarm(currentC: 11, targetC: 8)])
+}
+
+@Test func aTargetChangeRestartsAndRearmsTooWarm() {
     var engine = AlertEngine()
     _ = engine.observe(status(current: 9, target: 6), at: at(0))
     #expect(engine.tick(at: at(minutes(10))).count == 1)
-    // A new target that is still too far away starts a new episode.
     engine.targetChanged(at: at(minutes(11)))
     _ = engine.observe(status(current: 9, target: 2), at: at(minutes(11)))
-    #expect(engine.tick(at: at(minutes(21))) == [.tooWarm(currentC: 9, targetC: 2)])
+    #expect(engine.tick(at: at(minutes(40))).isEmpty)
+    // Reaches the new target, warms up again, and it is raised again.
+    _ = engine.observe(status(current: 2, target: 2), at: at(minutes(41)))
+    _ = engine.observe(status(current: 5, target: 2), at: at(minutes(42)))
+    #expect(engine.tick(at: at(minutes(51))).isEmpty)
+    #expect(engine.tick(at: at(minutes(52))) == [.tooWarm(currentC: 5, targetC: 2)])
 }
 
-@Test func tooWarmUsesTheNewTargetEvenWithoutAnExplicitChange() {
+@Test func aTargetChangeSeenOnlyInTheStatusAlsoDisarmsTooWarm() {
     var engine = AlertEngine()
     _ = engine.observe(status(current: 9, target: 6), at: at(0))
-    // Changed on the box itself: still warm, but against a different threshold.
+    // Changed on the box itself, nobody called targetChanged.
     _ = engine.observe(status(current: 9, target: 4), at: at(minutes(8)))
-    #expect(engine.tick(at: at(minutes(10))).isEmpty)
-    #expect(engine.tick(at: at(minutes(18))) == [.tooWarm(currentC: 9, targetC: 4)])
+    #expect(engine.tick(at: at(minutes(30))).isEmpty)
+    _ = engine.observe(status(current: 4, target: 4), at: at(minutes(31)))
+    _ = engine.observe(status(current: 7, target: 4), at: at(minutes(32)))
+    #expect(engine.tick(at: at(minutes(42))) == [.tooWarm(currentC: 7, targetC: 4)])
 }
 
 @Test func tooWarmIsNotRaisedWhileDisconnected() {
@@ -133,9 +180,9 @@ private func status(current: Int, target: Int) -> FridgeStatus {
 
 @Test func targetReachedOnceAfterChange() {
     var engine = AlertEngine()
-    _ = engine.observe(status(current: 8, target: 6), at: at(0))
+    _ = engine.observe(status(current: 6, target: 6), at: at(0))
     engine.targetChanged(at: at(10))
-    // Not there yet.
+    // A request to cool: 7 is above the new target of 2.
     #expect(engine.observe(status(current: 7, target: 2), at: at(20)).isEmpty)
     #expect(engine.observe(status(current: 3, target: 2), at: at(30)).isEmpty)
     // Reached.
@@ -146,10 +193,32 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     #expect(engine.observe(status(current: 2, target: 2), at: at(70)).isEmpty)
 }
 
-@Test func targetReachedFiresForTemperatureBelowTheTarget() {
+@Test func raisingTheTargetAboveTheTemperatureRaisesNothing() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 2, target: 2), at: at(0))
+    engine.targetChanged(at: at(10))
+    // 2 is already below the new target of 6: not a cooling request.
+    #expect(engine.observe(status(current: 2, target: 6), at: at(20)).isEmpty)
+    // Warming up to the target, and below it again, raises nothing either.
+    #expect(engine.observe(status(current: 6, target: 6), at: at(30)).isEmpty)
+    #expect(engine.observe(status(current: 5, target: 6), at: at(40)).isEmpty)
+}
+
+@Test func aTargetEqualToTheTemperatureIsNotACoolingRequest() {
     var engine = AlertEngine()
     engine.targetChanged(at: at(0))
-    #expect(engine.observe(status(current: 1, target: 2), at: at(5)) == [.targetReached(1)])
+    #expect(engine.observe(status(current: 5, target: 5), at: at(5)).isEmpty)
+    #expect(engine.observe(status(current: 4, target: 5), at: at(10)).isEmpty)
+}
+
+@Test func aCoolingRequestIsCancelledByRaisingTheTargetAgain() {
+    var engine = AlertEngine()
+    engine.targetChanged(at: at(0))
+    _ = engine.observe(status(current: 8, target: 2), at: at(5))
+    // Before it gets there, the target is raised above the temperature.
+    engine.targetChanged(at: at(10))
+    #expect(engine.observe(status(current: 7, target: 9), at: at(15)).isEmpty)
+    #expect(engine.observe(status(current: 7, target: 9), at: at(20)).isEmpty)
 }
 
 @Test func targetReachedIsNotRaisedWithoutAChange() {
@@ -161,19 +230,23 @@ private func status(current: Int, target: Int) -> FridgeStatus {
 @Test func targetReachedIsNotRefiredWithoutANewChange() {
     var engine = AlertEngine()
     engine.targetChanged(at: at(0))
+    _ = engine.observe(status(current: 8, target: 5), at: at(5))
     #expect(engine.observe(status(current: 5, target: 5), at: at(10)) == [.targetReached(5)])
     // Warm up and cool down again: nothing, because the target was not changed.
     _ = engine.observe(status(current: 9, target: 5), at: at(20))
     #expect(engine.observe(status(current: 5, target: 5), at: at(30)).isEmpty)
-    // A new change arms it again.
+    // A new cooling request arms it again.
     engine.targetChanged(at: at(40))
+    _ = engine.observe(status(current: 6, target: 4), at: at(45))
     #expect(engine.observe(status(current: 4, target: 4), at: at(50)) == [.targetReached(4)])
 }
 
 @Test func twoChangesBeforeReachingGiveOneAlert() {
     var engine = AlertEngine()
     engine.targetChanged(at: at(0))
+    _ = engine.observe(status(current: 6, target: 3), at: at(5))
     engine.targetChanged(at: at(10))
+    _ = engine.observe(status(current: 5, target: 2), at: at(15))
     #expect(engine.observe(status(current: 2, target: 2), at: at(20)) == [.targetReached(2)])
     #expect(engine.observe(status(current: 2, target: 2), at: at(30)).isEmpty)
 }
@@ -271,6 +344,7 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     #expect(engine.tick(at: at(minutes(11))).isEmpty)
 
     engine.targetChanged(at: at(minutes(12)))
+    _ = engine.observe(status(current: 8, target: 6), at: at(minutes(12)))
     #expect(engine.observe(status(current: 6, target: 6), at: at(minutes(13))).isEmpty)
 
     _ = engine.observe(status(current: 6, target: 4), at: at(minutes(14)))
@@ -286,10 +360,12 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     #expect(engine.tick(at: at(minutes(11))).isEmpty)
 
     engine.targetChanged(at: at(minutes(12)))
+    _ = engine.observe(status(current: 8, target: 6), at: at(minutes(12)))
     #expect(engine.observe(status(current: 6, target: 6), at: at(minutes(13))) == [.targetReached(6)])
 
     engine.enabled.remove(.targetReached)
     engine.targetChanged(at: at(minutes(14)))
+    _ = engine.observe(status(current: 7, target: 5), at: at(minutes(14)))
     #expect(engine.observe(status(current: 5, target: 5), at: at(minutes(15))).isEmpty)
 
     engine.enabled.remove(.connectionLost)
@@ -307,6 +383,7 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     #expect(engine.tick(at: at(minutes(12))).isEmpty)
 
     engine.targetChanged(at: at(minutes(13)))
+    _ = engine.observe(status(current: 8, target: 6), at: at(minutes(13)))
     engine.enabled = []
     #expect(engine.observe(status(current: 6, target: 6), at: at(minutes(14))).isEmpty)
     engine.enabled = Set(AlertKind.allCases)

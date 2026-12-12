@@ -33,11 +33,14 @@ public enum Alert: Equatable, Sendable {
 /// The rules:
 /// - **Too warm:** the current temperature is at least `tooWarmMargin` degrees above the
 ///   target, without a break, for `tooWarmDuration` (exactly that long counts). It is
-///   raised once and re-armed only after a status below that threshold. The clock starts
-///   over and the alert is re-armed when the target changes, because the threshold
-///   moves with it.
+///   raised once and re-armed only after a status below that threshold. It starts
+///   disarmed: at launch it arms with the first status that is at most `tooWarmMargin`
+///   above the target, and after a target change it stays off until the box has been at
+///   or below the new target once. Then the normal rule applies.
 /// - **Target reached:** once after `targetChanged(at:)`, with the first status whose
-///   current temperature is at or below the target.
+///   current temperature is at or below the target, but only if the change was a request
+///   to cool (current above the new target when the change is seen). Raising the target
+///   above the current temperature raises nothing.
 /// - **Connection lost:** the latest status before the drop showed the box cooling
 ///   (current above target) and was less than `coolingWindow` old when the link dropped,
 ///   and the box has now been gone for more than `connectionLostAfter`. Nothing is raised
@@ -68,12 +71,18 @@ public struct AlertEngine: Sendable {
     private var lastStatus: FridgeStatus?
     private var lastStatusAt: Date?
 
-    /// Start of the current unbroken stretch at or above the threshold, and the target
-    /// that threshold was computed from.
+    /// Start of the current unbroken stretch at or above the threshold.
     private var warmSince: Date?
-    private var warmTarget = 0
     private var tooWarmRaised = false
+    /// "Too warm" is off until a status at or below `target + armCeiling`. At launch that
+    /// is the threshold itself, so an engine that starts on a box that is already warm
+    /// still counts it; after a target change it is the target.
+    private var tooWarmArmed = false
+    private var armCeiling = AlertEngine.tooWarmMargin
 
+    /// A target change was reported and the status that carries the new target has not
+    /// arrived yet.
+    private var changePending = false
     private var awaitingTarget = false
 
     private var drop: Drop?
@@ -99,18 +108,26 @@ public struct AlertEngine: Sendable {
 
     /// A new status arrived. Returns the alerts it settles.
     public mutating func observe(_ s: FridgeStatus, at: Date) -> [Alert] {
+        // A target that differs from the last status is a change, even if nobody said so.
+        if let last = lastStatus, last.targetC != s.targetC { disarmTooWarm() }
         lastStatus = s
         lastStatusAt = at
         var alerts: [Alert] = []
 
-        if s.currentC >= s.targetC + Self.tooWarmMargin {
-            if warmSince == nil || warmTarget != s.targetC {
-                // A different target is a different threshold, so a new episode that
-                // may be raised again.
-                if warmSince != nil { tooWarmRaised = false }
-                warmSince = at
-                warmTarget = s.targetC
-            }
+        if changePending {
+            // The first status after a change carries the new target. Only a change that
+            // asks the box to cool (current above the new target) is worth a "reached".
+            changePending = false
+            awaitingTarget = s.currentC > s.targetC
+        }
+
+        if !tooWarmArmed, s.currentC <= s.targetC + armCeiling {
+            tooWarmArmed = true
+        }
+        if !tooWarmArmed {
+            warmSince = nil
+        } else if s.currentC >= s.targetC + Self.tooWarmMargin {
+            if warmSince == nil { warmSince = at }
             if let alert = tooWarmIfDue(at: at) { alerts.append(alert) }
         } else {
             warmSince = nil
@@ -159,10 +176,24 @@ public struct AlertEngine: Sendable {
         return []
     }
 
-    /// The target was changed, by the app or on the box. The next status at or below the
-    /// new target raises "target reached" once.
+    /// The target was changed, by the app or on the box. Call it before the status that
+    /// carries the new target is passed to `observe`.
+    ///
+    /// If that status has the box above the new target, the first status at or below it
+    /// raises "target reached" once. If it is already at or below, the change was not a
+    /// request to cool and nothing is raised. Either way "too warm" stays off until the box
+    /// has been at or below the new target once.
     public mutating func targetChanged(at: Date) {
-        awaitingTarget = true
+        changePending = true
+        awaitingTarget = false
+        disarmTooWarm()
+    }
+
+    /// "Too warm" waits for the box to get down to the target first, so a box that is
+    /// still on its way down after a change is not reported.
+    private mutating func disarmTooWarm() {
+        tooWarmArmed = false
+        armCeiling = 0
         warmSince = nil
         tooWarmRaised = false
     }
