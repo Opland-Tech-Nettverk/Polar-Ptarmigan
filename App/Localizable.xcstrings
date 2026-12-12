@@ -23,17 +23,6 @@
         }
       }
     },
-    "%lld °C" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld °C"
-          }
-        }
-      }
-    },
     "Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -122,17 +111,6 @@
         }
       }
     },
-    "Glem denne kjøleboksen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Glem denne kjøleboksen"
-          }
-        }
-      }
-    },
     "Ingen tilgang til Bluetooth" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,17 +140,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kobler til …"
-          }
-        }
-      }
-    },
-    "Mål %lld °C" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mål %lld °C"
           }
         }
       }
