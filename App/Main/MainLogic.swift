@@ -121,8 +121,6 @@ enum MainMetrics {
 
     /// How full the ring is: colder means fuller, with a sliver always visible.
     static func ringFraction(current: Int?) -> Double {
-        guard let current else { return 0.05 }
-        let span = Double(temperatureRange.upperBound - temperatureRange.lowerBound)
-        return min(1, max(0.05, Double(temperatureRange.upperBound - current) / span))
+        TemperatureScale.ringFraction(current: current)
     }
 }

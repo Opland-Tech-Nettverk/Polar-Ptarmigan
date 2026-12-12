@@ -17,14 +17,21 @@ struct MainActions {
 struct MainScreen: View {
     let connection: FridgeConnection
     let presets: PresetStore
+    let liveActivity: LiveActivityController?
     let onOpenSettings: () -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var sender = CommandSender()
 
-    init(connection: FridgeConnection, presets: PresetStore, onOpenSettings: @escaping () -> Void = {}) {
+    init(
+        connection: FridgeConnection,
+        presets: PresetStore,
+        liveActivity: LiveActivityController? = nil,
+        onOpenSettings: @escaping () -> Void = {}
+    ) {
         self.connection = connection
         self.presets = presets
+        self.liveActivity = liveActivity
         self.onOpenSettings = onOpenSettings
     }
 
@@ -54,8 +61,17 @@ struct MainScreen: View {
 
     private func bindSender() {
         let connection = connection
+        let liveActivity = liveActivity
         sender.send = { command in
             let result = await connection.send(command)
+            // A confirmed change of temperature or mode is the moment to start the cool-down
+            // Live Activity: the app is in the foreground, and the box now has the new target.
+            if result == .confirmed {
+                switch command {
+                case .setTemperature, .setMode: liveActivity?.userChangedSetting()
+                case .setProtection: break
+                }
+            }
             return CommandSender.Delivery(result: result, sideEffect: connection.lastSideEffect)
         }
     }

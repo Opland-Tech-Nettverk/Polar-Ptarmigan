@@ -29,6 +29,7 @@ struct RootView: View {
                     MainScreen(
                         connection: connection,
                         presets: services.presets,
+                        liveActivity: services.liveActivity,
                         onOpenSettings: { if path.isEmpty { path.append(.settings) } }
                     )
                     // The main screen has its own header with the settings button.
@@ -42,6 +43,7 @@ struct RootView: View {
                                 presets: services.presets,
                                 alerts: services.alerts,
                                 notifier: services.notifier,
+                                liveActivity: services.liveActivity,
                                 onOpenDiagnostics: { path.append(.diagnostics) }
                             )
                         case .diagnostics:

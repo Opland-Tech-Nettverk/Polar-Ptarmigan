@@ -1,0 +1,188 @@
+import FridgeBLE
+import Foundation
+import Observation
+import UIKit
+
+/// Runs the cool-down Live Activity: starts it when the user has changed the temperature or
+/// the mode, keeps it up to date from the connection's statuses, and ends it.
+///
+/// The rules are in `CoolingPlanner`; this class only connects them to the connection and to
+/// ActivityKit. Create one next to the connection and call `start()` once at launch.
+@MainActor
+@Observable
+final class LiveActivityController {
+    /// App Group defaults key for the on/off switch.
+    nonisolated static let enabledKey = "liveActivity.enabled"
+    /// How often a running activity is looked after (the eight hours, the refresh).
+    nonisolated static let tickInterval: TimeInterval = 60
+
+    /// The "Live Activity under nedkjøling" setting. On unless the user switches it off.
+    var isEnabled: Bool {
+        didSet {
+            guard isEnabled != oldValue else { return }
+            defaults.set(isEnabled, forKey: Self.enabledKey)
+            if !isEnabled { perform(planner.stop()) }
+        }
+    }
+
+    @ObservationIgnored private let connection: FridgeConnection
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let host: any CoolingActivityHost
+    @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let isForeground: @MainActor () -> Bool
+    @ObservationIgnored private var planner = CoolingPlanner()
+    @ObservationIgnored private var lastSequence: Int
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+
+    init(
+        connection: FridgeConnection,
+        defaults: UserDefaults = FridgeConnection.appGroupDefaults(),
+        host: (any CoolingActivityHost)? = nil,
+        now: @escaping () -> Date = { Date() },
+        isForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
+    ) {
+        self.connection = connection
+        self.defaults = defaults
+        self.host = host ?? ActivityKitHost()
+        self.now = now
+        self.isForeground = isForeground
+        self.lastSequence = connection.statusSequence
+        self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
+    }
+
+    /// Whether the system allows Live Activities for this app, for the settings screen.
+    var systemAllows: Bool { host.isAvailable }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        lastSequence = connection.statusSequence
+        host.onEndedBySystem = { [weak self] in
+            self?.planner.activityEnded()
+            self?.updateTicker()
+        }
+        if let (attributes, content) = host.adoptExisting() {
+            if isEnabled {
+                perform(planner.adopt(attributes, content: content, now: now()))
+            } else {
+                host.end(content, dismissal: .immediate)
+            }
+        }
+        syncLink()
+        updateTicker()
+        track()
+    }
+
+    /// The user changed the temperature or the mode in the app and the box confirmed it.
+    /// Starts the activity if the box now has some way to go.
+    func userChangedSetting() {
+        // A running activity follows the connection on its own; the status that confirmed this
+        // change is taken there. Only a new one has to be started from here.
+        guard !planner.isActive, let status = connection.status, connection.state == .connected else { return }
+        perform(planner.userChangedSetting(
+            StatusReading(status),
+            enabled: isEnabled,
+            systemAllows: host.isAvailable,
+            isForeground: isForeground(),
+            now: now()
+        ))
+    }
+
+    // MARK: Observing the connection
+
+    private func track() {
+        withObservationTracking {
+            _ = connection.state
+            _ = connection.statusSequence
+            _ = connection.hasFreshStatus
+            _ = connection.savedFridge
+        } onChange: { [weak self] in
+            // Runs before the change has landed; look at it on the next turn.
+            Task { @MainActor in
+                self?.look()
+                self?.track()
+            }
+        }
+    }
+
+    private func look() {
+        guard connection.savedFridge != nil else {
+            perform(planner.stop())
+            return
+        }
+        syncLink()
+        guard connection.statusSequence != lastSequence else { return }
+        lastSequence = connection.statusSequence
+        // The status the connection keeps from before a drop is not news.
+        guard connection.hasFreshStatus, let status = connection.status else { return }
+        perform(planner.observe(StatusReading(status), now: now()))
+    }
+
+    /// Tells the planner what the link is doing. Ending needs no foreground, so this also
+    /// takes the card away in a background wake.
+    private func syncLink() {
+        let link: CoolingLink
+        switch connection.state {
+        case .connected:
+            link = .up
+        case .bluetoothOff, .unauthorized:
+            link = .unavailable
+        case .disconnected(let since):
+            link = .down(since: since)
+        case .busy:
+            // The box did not answer within the connect timeout: not connected, and not known
+            // since when, so count from now. The planner keeps the earliest time it has.
+            link = .down(since: now())
+        case .connecting, .scanning, .idle:
+            // No information: `.idle` is the state before Bluetooth has reported, and
+            // `.connecting` follows a drop that was already reported as `.disconnected`. Neither
+            // is a reason to flip an adopted card to "disconnected" on every launch.
+            return
+        }
+        perform(planner.linkChanged(link, now: now()))
+    }
+
+    // MARK: Carrying out
+
+    private func perform(_ action: CoolingAction?) {
+        switch action {
+        case nil:
+            break
+        case .start(let attributes, let content):
+            do {
+                try host.request(attributes, content: content)
+            } catch {
+                // The system refused (for instance, too many activities): nothing is running.
+                planner.activityEnded()
+            }
+        case .update(let content):
+            host.update(content)
+        case .end(let content, let dismissal):
+            host.end(content, dismissal: dismissal)
+        }
+        updateTicker()
+    }
+
+    /// A timer runs only while there is an activity to look after.
+    private func updateTicker() {
+        if planner.isActive {
+            guard ticker == nil else { return }
+            ticker = Task { @MainActor [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(Self.tickInterval))
+                    guard !Task.isCancelled, let self else { return }
+                    self.tick()
+                }
+            }
+        } else {
+            ticker?.cancel()
+            ticker = nil
+        }
+    }
+
+    private func tick() {
+        syncLink()
+        perform(planner.tick(now: now()))
+    }
+}

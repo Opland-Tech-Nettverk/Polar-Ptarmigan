@@ -1,13 +1,211 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
-    "Kommer snart." : {
+    "akkurat nå" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kommer snart."
+            "value" : "akkurat nå"
+          }
+        }
+      }
+    },
+    "Beregner tid …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beregner tid …"
+          }
+        }
+      }
+    },
+    "ca. %lld min igjen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ca. %lld min igjen"
+          }
+        }
+      }
+    },
+    "Ferdig" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ferdig"
+          }
+        }
+      }
+    },
+    "for %lld d siden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "for %lld d siden"
+          }
+        }
+      }
+    },
+    "for %lld min siden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "for %lld min siden"
+          }
+        }
+      }
+    },
+    "for %lld t siden" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "for %lld t siden"
+          }
+        }
+      }
+    },
+    "Frakoblet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frakoblet"
+          }
+        }
+      }
+    },
+    "Gamle verdier" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gamle verdier"
+          }
+        }
+      }
+    },
+    "Ikke oppdatert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke oppdatert"
+          }
+        }
+      }
+    },
+    "Ingen kjøleboks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen kjøleboks"
+          }
+        }
+      }
+    },
+    "Kjøleboks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboks"
+          }
+        }
+      }
+    },
+    "Kjøler ned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøler ned"
+          }
+        }
+      }
+    },
+    "Mistet kontakten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistet kontakten"
+          }
+        }
+      }
+    },
+    "mål" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mål"
+          }
+        }
+      }
+    },
+    "mål %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mål %@"
+          }
+        }
+      }
+    },
+    "Målet er nådd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Målet er nådd"
+          }
+        }
+      }
+    },
+    "Nedkjøling" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedkjøling"
+          }
+        }
+      }
+    },
+    "nå" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nå"
           }
         }
       }
@@ -19,6 +217,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ptarmigan"
+          }
+        }
+      }
+    },
+    "Temperaturen i kjøleboksen, sist kjent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperaturen i kjøleboksen, sist kjent."
+          }
+        }
+      }
+    },
+    "Åpne appen for å koble til" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpne appen for å koble til"
           }
         }
       }

@@ -133,6 +133,39 @@
         }
       }
     },
+    "Live Activities er slått av for %@. Slå dem på i Innstillinger for å se nedkjølingen på låseskjermen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities er slått av for %@. Slå dem på i Innstillinger for å se nedkjølingen på låseskjermen."
+          }
+        }
+      }
+    },
+    "Live Activity under nedkjøling" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activity under nedkjøling"
+          }
+        }
+      }
+    },
+    "Låseskjerm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Låseskjerm"
+          }
+        }
+      }
+    },
     "Modell" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -294,6 +327,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versjon"
+          }
+        }
+      }
+    },
+    "Viser temperaturen på låseskjermen mens boksen kjøler ned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viser temperaturen på låseskjermen mens boksen kjøler ned"
           }
         }
       }
