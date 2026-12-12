@@ -125,6 +125,12 @@ final class ManualClock: ConnectionClock {
         return item
     }
 
+    /// Moves time forward without running anything, as if the app had been suspended.
+    /// Actions that fell due stay queued; do not `advance` afterwards.
+    func skip(by seconds: TimeInterval) {
+        now = now.addingTimeInterval(seconds)
+    }
+
     /// Moves time forward and runs every action that falls due, in order.
     func advance(by seconds: TimeInterval) {
         let end = now.addingTimeInterval(seconds)

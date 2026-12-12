@@ -26,8 +26,14 @@ import Observation
 /// gone; the notification is therefore also scheduled with the system, for the earliest
 /// moment it may be raised, and withdrawn if the box comes back first.
 ///
+/// A status that came on the link that then dropped counts as seen at the moment of the
+/// drop, however old it is, and the connection-lost notification is scheduled for an
+/// absolute time (the drop plus five minutes). It is withdrawn, delivered or pending, every
+/// time the box is connected again, also after a relaunch.
+///
 /// Forgetting the box, or choosing another one, starts the engine over and withdraws a
-/// scheduled connection-lost notification: that is not a lost connection.
+/// scheduled connection-lost notification: that is not a lost connection. Neither is the
+/// user turning Bluetooth off or revoking its permission.
 @MainActor
 @Observable
 public final class AlertCoordinator {
@@ -60,7 +66,11 @@ public final class AlertCoordinator {
     @ObservationIgnored private var tickTimer: (any ScheduledAction)?
     /// What was seen at the last look, to tell what changed.
     @ObservationIgnored private var lastState: ConnectionState
-    @ObservationIgnored private var lastBox: UUID?
+    /// The saved box, by the address `FridgeConnection` stores. Its Bluetooth identifier can
+    /// change for the same box.
+    @ObservationIgnored private var lastBox: MacAddress?
+    /// The link (`linkGeneration`) on which the engine last was given a fresh status.
+    @ObservationIgnored private var lastFreshLink: Int?
     @ObservationIgnored private var lastSequence: Int
     @ObservationIgnored private var lastTarget: Int?
     /// The link is down and the engine has been told.
@@ -80,7 +90,7 @@ public final class AlertCoordinator {
         self.enabled = enabled
         self.engine = AlertEngine(enabled: enabled)
         self.lastState = connection.state
-        self.lastBox = connection.savedFridge?.id
+        self.lastBox = connection.savedFridge?.mac
         self.lastSequence = connection.statusSequence
     }
 
@@ -89,9 +99,11 @@ public final class AlertCoordinator {
         guard !started else { return }
         started = true
         lastState = connection.state
-        lastBox = connection.savedFridge?.id
+        lastBox = connection.savedFridge?.mac
         lastSequence = connection.statusSequence
         lastTarget = connection.status?.targetC
+        // A notification left by an earlier run is moot if the box is already back.
+        if connection.state == .connected { notifier.cancelConnectionLost() }
         track()
         handleStatus(at: clock.now)
         updateTimer()
@@ -118,8 +130,8 @@ public final class AlertCoordinator {
     private func connectionChanged() {
         let now = clock.now
         var boxChanged = false
-        if connection.savedFridge?.id != lastBox {
-            lastBox = connection.savedFridge?.id
+        if connection.savedFridge?.mac != lastBox {
+            lastBox = connection.savedFridge?.mac
             boxChanged = true
             boxWasReplaced()
         }
@@ -139,6 +151,19 @@ public final class AlertCoordinator {
     private func handleState(_ state: ConnectionState, at now: Date, boxChanged: Bool) {
         defer { lastState = state }
         if state == .connected {
+            let wasDown = linkDown
+            if wasDown {
+                linkDown = false
+                engine.reconnected(at: now)
+            }
+            // Whatever was scheduled for a drop is moot now. This also covers a notification
+            // left by an earlier run of the app, which this run knows nothing about.
+            if wasDown || lastState != .connected { notifier.cancelConnectionLost() }
+            return
+        }
+        // The user turning Bluetooth off, or taking its permission away, is not the box
+        // being lost. Whatever was counting is dropped.
+        if state == .bluetoothOff || state == .unauthorized {
             if linkDown {
                 linkDown = false
                 engine.reconnected(at: now)
@@ -160,6 +185,12 @@ public final class AlertCoordinator {
 
     private func markDown(at time: Date) {
         guard !linkDown else { return }
+        // The box may only send a status when something changes, so the last one can be
+        // minutes old and still be the box's state when the link dropped. If it came on the
+        // link that just dropped, it counts as seen at the moment of the drop.
+        if lastFreshLink == connection.linkGeneration, let status = connection.status {
+            feed(status, at: time)
+        }
         linkDown = true
         engine.disconnected(at: time)
         scheduleConnectionLostIfPending()
@@ -177,6 +208,7 @@ public final class AlertCoordinator {
 
     private func feed(_ status: FridgeStatus, at time: Date) {
         guard !linkDown else { return }
+        lastFreshLink = connection.linkGeneration
         if let lastTarget, lastTarget != status.targetC {
             engine.targetChanged(at: time)
             // The user has just used the app, which is the moment to ask about permission.
@@ -224,7 +256,7 @@ public final class AlertCoordinator {
 
     private func scheduleConnectionLostIfPending() {
         guard let deadline = engine.connectionLostDeadline else { return }
-        notifier.scheduleConnectionLost(after: deadline.timeIntervalSince(clock.now))
+        notifier.scheduleConnectionLost(at: deadline)
     }
 
     // MARK: Storage

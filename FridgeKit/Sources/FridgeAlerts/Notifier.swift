@@ -49,6 +49,7 @@ public protocol NotificationCenterProviding: AnyObject {
     var isAppActive: Bool { get }
     func add(_ notification: LocalNotification) async throws
     func removePending(identifiers: [String])
+    func removeDelivered(identifiers: [String])
 }
 
 /// Posts the app's local notifications.
@@ -68,17 +69,25 @@ public final class Notifier {
 
     private let center: any NotificationCenterProviding
     private let text: @MainActor (Alert) -> AlertText
+    private let now: @MainActor () -> Date
     /// The tail of the chain of queued steps.
     private var tail: Task<Void, Never>?
-    /// A connection-lost notification is scheduled with the system (and so is, or will
-    /// be, delivered by it). Only touched by queued steps.
+    /// A connection-lost notification is out for the current drop: scheduled with the system,
+    /// or already delivered. Only touched by queued steps.
     private var connectionLostScheduled = false
     private var permissionRequest: Task<Bool, Never>?
 
-    /// - Parameter text: the words for each alert (the app supplies them from its String Catalog).
-    public init(center: any NotificationCenterProviding, text: @escaping @MainActor (Alert) -> AlertText) {
+    /// - Parameters:
+    ///   - text: the words for each alert (the app supplies them from its String Catalog).
+    ///   - now: the current time, for working out how long a scheduled alert has left.
+    public init(
+        center: any NotificationCenterProviding,
+        text: @escaping @MainActor (Alert) -> AlertText,
+        now: @escaping @MainActor () -> Date = { Date() }
+    ) {
         self.center = center
         self.text = text
+        self.now = now
     }
 
     public nonisolated static func identifier(for kind: AlertKind) -> String {
@@ -95,13 +104,18 @@ public final class Notifier {
         }
     }
 
-    /// Delivers the connection-lost alert after `delay` seconds, unless it is cancelled
-    /// first. This is for when the app may be suspended by then and cannot post it itself.
-    public func scheduleConnectionLost(after delay: TimeInterval) {
+    /// Delivers the connection-lost alert at `deadline`, unless it is cancelled first. This
+    /// is for when the app may be suspended by then and cannot post it itself. The wait is
+    /// worked out when the request is actually made, so a step that sat behind an open
+    /// permission prompt is not late; if the deadline has passed by then the alert is
+    /// delivered right away.
+    public func scheduleConnectionLost(at deadline: Date) {
         enqueue { [self] in
             guard await requestAuthorizationIfNeeded() else { return }
+            let remaining = deadline.timeIntervalSince(now())
             do {
-                try await center.add(notification(for: .connectionLost, delay: max(1, delay)))
+                let alert = notification(for: .connectionLost, delay: remaining > 0 ? max(1, remaining) : nil)
+                try await center.add(alert)
                 connectionLostScheduled = true
             } catch {
                 connectionLostScheduled = false
@@ -109,12 +123,13 @@ public final class Notifier {
         }
     }
 
-    /// Withdraws a connection-lost alert that has not been delivered yet, also one whose
-    /// scheduling has not finished.
+    /// Withdraws a connection-lost alert, both one that has not been delivered yet (also
+    /// one whose scheduling has not finished) and one that already was.
     public func cancelConnectionLost() {
         enqueue { [self] in
             connectionLostScheduled = false
             center.removePending(identifiers: [Self.connectionLostID])
+            center.removeDelivered(identifiers: [Self.connectionLostID])
         }
     }
 

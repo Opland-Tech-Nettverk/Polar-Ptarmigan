@@ -48,6 +48,10 @@ final class SystemNotificationCenter: NSObject, NotificationCenterProviding, UNU
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
+    func removeDelivered(identifiers: [String]) {
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
