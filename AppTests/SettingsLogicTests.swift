@@ -8,70 +8,56 @@ private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
 private func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
 
+/// What the detector says for taps at the given seconds, in order (one fresh detector).
+private func results(_ seconds: [Double]) -> [Bool] {
+    var detector = TapSequenceDetector()
+    return seconds.map { detector.tap(at: at($0)) }
+}
+
 struct TapSequenceDetectorTests {
     @Test func fiveQuickTapsOpenIt() {
-        var detector = TapSequenceDetector()
-        #expect(!detector.tap(at: at(0)))
-        #expect(!detector.tap(at: at(0.4)))
-        #expect(!detector.tap(at: at(0.8)))
-        #expect(!detector.tap(at: at(1.2)))
-        #expect(detector.tap(at: at(1.6)))
+        #expect(results([0, 0.4, 0.8, 1.2, 1.6]) == [false, false, false, false, true])
     }
 
     @Test func fourTapsAreNotEnough() {
-        var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(Double(index) * 0.3))) }
+        #expect(results([0, 0.3, 0.6, 0.9]) == [false, false, false, false])
     }
 
     @Test func slowTapsNeverAddUp() {
-        var detector = TapSequenceDetector()
         // One tap every 1.5 seconds: never five inside three seconds.
-        for index in 0..<20 { #expect(!detector.tap(at: at(Double(index) * 1.5))) }
+        let times = (0..<20).map { Double($0) * 1.5 }
+        #expect(results(times).allSatisfy { !$0 })
     }
 
     @Test func fiveTapsInExactlyThreeSecondsCount() {
-        var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(Double(index) * 0.75))) }
-        #expect(detector.tap(at: at(3)))
+        #expect(results([0, 0.75, 1.5, 2.25, 3]).last == true)
     }
 
     @Test func aTapJustPastTheWindowIsTooLate() {
-        var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(Double(index) * 0.75))) }
-        #expect(!detector.tap(at: at(3.1)))
+        #expect(results([0, 0.75, 1.5, 2.25, 3.1]).last == false)
     }
 
     @Test func aPauseThenFiveQuickTapsStillWork() {
-        var detector = TapSequenceDetector()
-        #expect(!detector.tap(at: at(0)))
-        #expect(!detector.tap(at: at(1)))
-        for index in 0..<4 { #expect(!detector.tap(at: at(10 + Double(index) * 0.2))) }
-        #expect(detector.tap(at: at(11)))
+        #expect(results([0, 1, 10, 10.2, 10.4, 10.6, 11]) == [false, false, false, false, false, false, true])
     }
 
     @Test func itStartsOverAfterOpening() {
-        var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(Double(index) * 0.2))) }
-        #expect(detector.tap(at: at(1)))
         // A sixth tap straight after is the first of a new run, not a second opening.
-        #expect(!detector.tap(at: at(1.2)))
-        #expect(!detector.tap(at: at(1.4)))
-        #expect(!detector.tap(at: at(1.6)))
-        #expect(!detector.tap(at: at(1.8)))
-        #expect(detector.tap(at: at(2)))
+        let all = results([0, 0.2, 0.4, 0.6, 1, 1.2, 1.4, 1.6, 1.8, 2])
+        #expect(all == [false, false, false, false, true, false, false, false, false, true])
     }
 
     @Test func resetForgetsTheTaps() {
         var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(Double(index) * 0.2))) }
+        let before = (0..<4).map { detector.tap(at: at(Double($0) * 0.2)) }
         detector.reset()
-        #expect(!detector.tap(at: at(1)))
+        let after = detector.tap(at: at(1))
+        #expect(before == [false, false, false, false])
+        #expect(!after)
     }
 
     @Test func aClockThatMovesBackwardsStartsOver() {
-        var detector = TapSequenceDetector()
-        for index in 0..<4 { #expect(!detector.tap(at: at(100 + Double(index) * 0.2))) }
-        #expect(!detector.tap(at: at(50)))
+        #expect(results([100, 100.2, 100.4, 100.6, 50]).last == false)
     }
 }
 
