@@ -134,7 +134,7 @@ private func entry(
         #expect(text.contains("Control: read-only (writes not confirmed)"))
         #expect(text.contains("Box: SZ_SNM…4E5F"))
         #expect(text.contains("Address: …4E5F"))
-        #expect(text.contains("Last status: current 5 C, target 2 C, mode ECO, protection 2, battery step 3"))
+        #expect(text.contains("Last status: current 5 C, target 2 C, mode ECO, protection 1, battery step 3"))
         #expect(text.contains("connected to SZ_SNM…4E5F"))
         #expect(text.contains("(rejected)"))
     }

@@ -33,7 +33,7 @@ private func v1Payload(
     #expect(s.version == .v1)
     #expect(s.currentC == 9)
     #expect(s.targetC == 4)
-    #expect(s.protection == .low)
+    #expect(s.protection == .medium)
     #expect(s.mode == .max)
     #expect(s.batteryStep == 0)
     #expect(s.unit == .celsius)
@@ -88,14 +88,14 @@ private func v1Payload(
 
 @Test func protectionLevels() throws {
     // Synthetic.
-    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 1)))?.protection == .low)
-    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 2)))?.protection == .medium)
-    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 3)))?.protection == .high)
+    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 0)))?.protection == .low)
+    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 1)))?.protection == .medium)
+    #expect(FridgeStatus.parse(synthetic(v1Payload(protection: 2)))?.protection == .high)
 }
 
 @Test func unknownProtectionIsNil() throws {
-    // Synthetic: 0 and 4 are outside 1...3.
-    for value: UInt8 in [0, 4, 0xFF] {
+    // Synthetic: 3 and above are outside 0...2.
+    for value: UInt8 in [3, 4, 0xFF] {
         let s = try #require(FridgeStatus.parse(synthetic(v1Payload(protection: value))))
         #expect(s.protection == nil)
     }

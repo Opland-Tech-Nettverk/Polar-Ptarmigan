@@ -17,10 +17,13 @@ public enum CoolingMode: Equatable, Sendable {
     case eco
 }
 
+/// Battery protection level. The raw value is the byte the box reports in its
+/// status, which is the same value the `04` command takes: 0 = low, 1 = medium,
+/// 2 = high.
 public enum BatteryProtection: Int, Sendable {
-    case low = 1
-    case medium = 2
-    case high = 3
+    case low = 0
+    case medium = 1
+    case high = 2
 }
 
 /// A decoded status or notify frame.
