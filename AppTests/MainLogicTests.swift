@@ -70,6 +70,31 @@ struct MainLogicTests {
         #expect(MainState.problem(for: .connecting) == nil)
     }
 
+    @Test func controlTestSwitchesTheControlsOffWithItsOwnReason() {
+        var running = state()
+        running.controlTestRunning = true
+        #expect(running.disabledReason == .controlTest)
+        #expect(running.disabledReason?.isLinkProblem == false)
+        #expect(!running.controlsEnabled)
+        #expect(running.hasStatus)
+
+        // Without a test the same screen is usable again.
+        running.controlTestRunning = false
+        #expect(running.controlsEnabled)
+    }
+
+    @Test func aLinkProblemOutranksTheControlTest() {
+        var busy = state(link: .busy)
+        busy.controlTestRunning = true
+        #expect(busy.disabledReason == .busy)
+    }
+
+    @Test func controlTestOutranksReadOnly() {
+        var running = state(control: .readOnly, reason: .unconfirmed)
+        running.controlTestRunning = true
+        #expect(running.disabledReason == .controlTest)
+    }
+
     @Test func unverifiedControlIsStillUsable() {
         let unverified = state(control: .unverified)
         #expect(unverified.disabledReason == nil)
@@ -80,12 +105,14 @@ struct MainLogicTests {
         link: LinkBadge = .connected,
         control: ControlState = .verified,
         reason: ReadOnlyReason? = nil,
-        current: Int? = 3
+        current: Int? = 3,
+        controlTestRunning: Bool = false
     ) -> MainState {
         MainState(
             current: current, target: current == nil ? nil : 2, mode: .eco, protection: .low,
             link: link, control: control, readOnlyReason: reason,
-            isSending: false, notice: nil, presets: PresetStore.defaultPresets
+            isSending: false, notice: nil, presets: PresetStore.defaultPresets,
+            controlTestRunning: controlTestRunning
         )
     }
 

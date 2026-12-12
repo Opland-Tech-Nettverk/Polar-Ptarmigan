@@ -48,6 +48,8 @@ enum DisabledReason: Equatable {
     case unauthorized
     case readOnlyUnconfirmed
     case readOnlyNoChannel
+    /// The diagnostics control test has the box.
+    case controlTest
     /// Connecting or reconnecting; a short note is enough.
     case notConnected
 
@@ -73,6 +75,8 @@ struct MainState: Equatable {
     var isSending: Bool
     var notice: CommandSender.Notice?
     var presets: [Preset]
+    /// The diagnostics control test is writing to the box; normal sends are refused meanwhile.
+    var controlTestRunning = false
 
     var hasStatus: Bool { current != nil && target != nil }
 
@@ -85,6 +89,7 @@ struct MainState: Equatable {
     /// busy, Bluetooth off or no permission there never is one.
     var disabledReason: DisabledReason? {
         if let problem = Self.problem(for: link) { return problem }
+        if controlTestRunning { return .controlTest }
         if control == .readOnly {
             return readOnlyReason == .noCommandCharacteristic ? .readOnlyNoChannel : .readOnlyUnconfirmed
         }

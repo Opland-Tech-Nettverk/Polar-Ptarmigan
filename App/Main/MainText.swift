@@ -100,6 +100,8 @@ extension DisabledReason {
             mainText("Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen.")
         case .readOnlyNoChannel:
             mainText("Denne boksen har ingen kanal for styring. Du kan se temperaturen, men ikke endre den.")
+        case .controlTest:
+            mainText("Styringstest pågår …")
         case .notConnected:
             mainText("Styring er ikke tilgjengelig uten tilkobling.")
         }
@@ -117,6 +119,7 @@ extension DisabledReason {
         case .busy: "exclamationmark.triangle"
         case .bluetoothOff: "antenna.radiowaves.left.and.right.slash"
         case .unauthorized: "lock.slash"
+        case .controlTest: "hourglass"
         default: "lock"
         }
     }

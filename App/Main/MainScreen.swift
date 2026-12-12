@@ -76,7 +76,8 @@ struct MainScreen: View {
             readOnlyReason: connection.readOnlyReason,
             isSending: sender.isSending,
             notice: sender.notice,
-            presets: presets.presets
+            presets: presets.presets,
+            controlTestRunning: connection.isControlTestRunning
         )
     }
 
@@ -356,12 +357,14 @@ private extension MainState {
         control: ControlState = .verified,
         readOnlyReason: ReadOnlyReason? = nil,
         isSending: Bool = false,
-        notice: CommandSender.Notice? = nil
+        notice: CommandSender.Notice? = nil,
+        controlTestRunning: Bool = false
     ) -> MainState {
         MainState(
             current: current, target: target, mode: mode, protection: protection,
             link: link, control: control, readOnlyReason: readOnlyReason,
-            isSending: isSending, notice: notice, presets: PresetStore.defaultPresets
+            isSending: isSending, notice: notice, presets: PresetStore.defaultPresets,
+            controlTestRunning: controlTestRunning
         )
     }
 }
@@ -398,6 +401,7 @@ private struct MainPreview: View {
 #Preview("No permission") {
     MainPreview(state: .sample(current: nil, target: nil, mode: nil, protection: nil, link: .unauthorized, control: .unverified))
 }
+#Preview("Control test running") { MainPreview(state: .sample(controlTestRunning: true)) }
 #Preview("Link lost, stale status") { MainPreview(state: .sample(link: .disconnected)) }
 #Preview("Busy, large text") {
     MainPreview(state: .sample(link: .busy)).dynamicTypeSize(.accessibility2)

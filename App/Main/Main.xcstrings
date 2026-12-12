@@ -332,6 +332,17 @@
         }
       }
     },
+    "Styringstest pågår …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styringstest pågår …"
+          }
+        }
+      }
+    },
     "Venter på temperatur fra boksen" : {
       "extractionState" : "manual",
       "localizations" : {
