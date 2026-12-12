@@ -31,3 +31,18 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: Test FridgeKit
         run: swift test --package-path FridgeKit
+
+  app:
+    name: app (iOS build)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build app
+        run: >-
+          xcodebuild -scheme Ptarmigan
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
