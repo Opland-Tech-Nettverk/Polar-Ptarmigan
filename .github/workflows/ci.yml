@@ -19,8 +19,10 @@ jobs:
     container: swift:6.0
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Test FridgeKit
-        run: swift test --package-path FridgeKit
+      # Per the plan, Linux runs only the protocol tests; the FridgeBLE tests
+      # (and the CoreBluetooth adapter) are built and run in the macOS job.
+      - name: Test FridgeProtocol
+        run: swift test --package-path FridgeKit --filter FridgeProtocolTests
 
   apple:
     name: apple (macOS)

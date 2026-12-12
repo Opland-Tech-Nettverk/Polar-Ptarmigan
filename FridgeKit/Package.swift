@@ -11,12 +11,23 @@ let package = Package(
     ],
     products: [
         .library(name: "FridgeProtocol", targets: ["FridgeProtocol"]),
+        .library(name: "FridgeBLE", targets: ["FridgeBLE"]),
     ],
     targets: [
         .target(name: "FridgeProtocol"),
         .testTarget(
             name: "FridgeProtocolTests",
             dependencies: ["FridgeProtocol"]
+        ),
+        // The CoreBluetooth adapter only compiles where CoreBluetooth exists; the
+        // connection logic and its tests are plain Swift.
+        .target(
+            name: "FridgeBLE",
+            dependencies: ["FridgeProtocol"]
+        ),
+        .testTarget(
+            name: "FridgeBLETests",
+            dependencies: ["FridgeBLE", "FridgeProtocol"]
         ),
     ]
 )

@@ -15,7 +15,7 @@ public struct FrameAssembler: Sendable {
     public init() {}
 
     /// Number of bytes held back while waiting for the rest of a frame.
-    var pendingByteCount: Int { buffer.count }
+    public var pendingByteCount: Int { buffer.count }
 
     /// Adds `chunk` and returns the frames that are now complete, in order.
     public mutating func push(_ chunk: [UInt8]) -> [Frame] {
