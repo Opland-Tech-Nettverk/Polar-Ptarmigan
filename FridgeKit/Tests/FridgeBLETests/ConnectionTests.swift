@@ -488,64 +488,33 @@ private final class Harness {
 
     // MARK: Status freshness
 
-    @Test func statusReceivedAtChangesWithEveryStatusEvenAnIdenticalOne() {
+    @Test func everyStatusCountsEvenAnIdenticalOne() {
         let h = Harness()
         h.connected()
-        #expect(h.connection.statusReceivedAt == nil)
+        #expect(!h.connection.hasFreshStatus)
+        let before = h.connection.statusSequence
         h.central.deliver(statusFrame(current: 9, target: 4))
-        let first = h.clock.now
-        #expect(h.connection.statusReceivedAt == first)
+        let status = h.connection.status
+        #expect(h.connection.hasFreshStatus)
+        #expect(h.connection.statusSequence == before + 1)
 
-        h.clock.advance(by: 60)
-        let before = h.connection.status
         h.central.deliver(statusFrame(current: 9, target: 4))
-        #expect(h.connection.status == before)
-        #expect(h.connection.statusReceivedAt == first.addingTimeInterval(60))
+        #expect(h.connection.status == status)
+        #expect(h.connection.statusSequence == before + 2)
     }
 
-    @Test func aKeptStatusHasNoReceivedTimeOnTheNewLink() {
+    @Test func aKeptStatusIsNotFreshOnTheNewLink() {
         let h = Harness()
         h.connected()
         h.central.deliver(statusFrame(current: 9, target: 4))
-        let received = h.connection.statusReceivedAt
-        #expect(received != nil)
-
-        // The status stays visible after the link drops, with the time it arrived.
         h.central.disconnect()
         #expect(h.connection.status != nil)
-        #expect(h.connection.statusReceivedAt == received)
 
-        // On the new link nothing counts until the box answers again.
         h.central.becomeReady()
         #expect(h.connection.status == nil)
-        #expect(h.connection.statusReceivedAt == nil)
-        h.clock.advance(by: 5)
+        #expect(!h.connection.hasFreshStatus)
         h.central.deliver(statusFrame(current: 8, target: 4))
-        #expect(h.connection.statusReceivedAt == h.clock.now)
-    }
-
-    @Test func forgettingClearsTheReceivedTime() {
-        let h = Harness()
-        h.connected()
-        h.central.deliver(statusFrame(current: 9, target: 4))
-        #expect(h.connection.statusReceivedAt != nil)
-        h.connection.forget()
-        #expect(h.connection.statusReceivedAt == nil)
-    }
-
-    @Test func choosingAnotherBoxClearsTheReceivedTime() {
-        let h = Harness()
-        h.connected()
-        h.central.deliver(statusFrame(current: 9, target: 4))
-        #expect(h.connection.statusReceivedAt != nil)
-        h.connection.startScan()
-        h.central.advertise(secondName, id: otherID)
-        guard let second = h.connection.discovered.first(where: { $0.id == otherID }) else {
-            Issue.record("the second box was not discovered")
-            return
-        }
-        h.connection.choose(second)
-        #expect(h.connection.statusReceivedAt == nil)
+        #expect(h.connection.hasFreshStatus)
     }
 
     // MARK: Frames and log

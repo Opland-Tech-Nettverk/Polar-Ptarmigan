@@ -49,6 +49,29 @@ public enum SendResult: Equatable, Sendable {
     case failed
 }
 
+/// What a send did, for callers that need more than `SendResult` (the control test).
+public struct SendReport: Equatable, Sendable {
+    public enum Failure: Equatable, Sendable {
+        /// No link, or no saved box.
+        case notConnected
+        /// Not sent: a control test is running and this send is not part of it.
+        case blocked
+        /// Not sent: this firmware's status cannot show the change.
+        case notShownByStatus
+        case noCommandCharacteristic
+        /// The link dropped while waiting.
+        case linkLost
+        /// Every write went out and no status showed the change in time.
+        case unconfirmed
+    }
+
+    public let result: SendResult
+    /// At least one write went out. A confirmed send that wrote nothing (the status
+    /// already showed the value) proves nothing about control.
+    public let wrote: Bool
+    public let failure: Failure?
+}
+
 public struct DiscoveredFridge: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let name: String
@@ -112,6 +135,8 @@ public final class FridgeConnection {
     /// Status read interval when notifications cannot be turned on.
     public nonisolated static let pollInterval: TimeInterval = 15
     public nonisolated static let logLimit = 200
+    /// While a write waits and notifications are down, the status is read this often.
+    public nonisolated static let waitPollInterval: TimeInterval = 2
     /// Info.plist key that holds the App Group identifier.
     public nonisolated static let appGroupInfoKey = "PtarmiganAppGroup"
 
@@ -125,11 +150,6 @@ public final class FridgeConnection {
 
     public private(set) var state: ConnectionState = .idle
     public private(set) var status: FridgeStatus?
-    /// When `status` was received, set again on every decoded status even if its values
-    /// are the same as before; `nil` while no status has arrived on the current link
-    /// (cleared when a link comes up and when the box is chosen or forgotten). `status`
-    /// itself is kept when the link drops, so this tells a fresh status from a kept one.
-    public private(set) var statusReceivedAt: Date?
     public private(set) var control: ControlState = .unverified
     public private(set) var readOnlyReason: ReadOnlyReason?
     /// Set by the latest `send` when it changed something else as well; cleared by the next `send`.
@@ -137,6 +157,18 @@ public final class FridgeConnection {
     public private(set) var discovered: [DiscoveredFridge] = []
     public private(set) var log: [LogEntry] = []
     public private(set) var savedFridge: SavedFridge?
+    /// Counts every log entry ever recorded; with `log.count` it gives each entry a stable number.
+    public private(set) var logTotal = 0
+    /// Increases each time the link comes up.
+    public private(set) var linkGeneration = 0
+    /// Increases with every status frame received.
+    public private(set) var statusSequence = 0
+    /// A status frame has arrived on the current link, so `status` is not left over from an earlier one.
+    public private(set) var hasFreshStatus = false
+    /// Notifications could not be turned on; the status is only read now and then.
+    public private(set) var isPollingStatus = false
+    /// A control test holds the box: other sends are refused until it ends.
+    public private(set) var isControlTestRunning = false
 
     private let central: any BLECentral
     private let defaults: UserDefaults
@@ -154,6 +186,7 @@ public final class FridgeConnection {
     @ObservationIgnored private var connectTimer: (any ScheduledAction)?
     @ObservationIgnored private var retryTimer: (any ScheduledAction)?
     @ObservationIgnored private var pollTimer: (any ScheduledAction)?
+    @ObservationIgnored private var waitPollTimer: (any ScheduledAction)?
     /// Failed attempts since the last successful connection, for the retry backoff.
     @ObservationIgnored private var failureCount = 0
     /// Restored peripherals that are not the saved box; cancelled once the radio is on.
@@ -239,7 +272,7 @@ public final class FridgeConnection {
         stopScanning()
         resetLink()
         status = nil
-        statusReceivedAt = nil
+        hasFreshStatus = false
         legacyModeCodes = false
         lastSideEffect = nil
         // Control proven for this address stays proven; another address starts over.
@@ -257,7 +290,7 @@ public final class FridgeConnection {
         stopScanning()
         resetLink()
         status = nil
-        statusReceivedAt = nil
+        hasFreshStatus = false
         control = .unverified
         readOnlyReason = nil
         lastSideEffect = nil
@@ -279,13 +312,55 @@ public final class FridgeConnection {
     /// `.readOnly`. Mode commands use the mode codes the box reports, whatever
     /// `legacy` the caller passed.
     public func send(_ command: FridgeCommand) async -> SendResult {
+        await sendReporting(command).result
+    }
+
+    /// Like `send`, and says whether anything was written and why a send failed.
+    ///
+    /// `asControlTest` is for the control test only: while it holds the box
+    /// (`beginControlTest`), every other send is refused.
+    public func sendReporting(_ command: FridgeCommand, asControlTest: Bool = false) async -> SendReport {
         let previous = sendQueue
         let task = Task {
             await previous?.value
-            return await self.perform(command)
+            return await self.perform(command, asControlTest: asControlTest)
         }
         sendQueue = Task { _ = await task.value }
         return await task.value
+    }
+
+    /// Takes the box for a control test. `false` when another test already holds it.
+    public func beginControlTest() -> Bool {
+        guard !isControlTestRunning else { return false }
+        isControlTestRunning = true
+        return true
+    }
+
+    public func endControlTest() {
+        isControlTestRunning = false
+    }
+
+    /// Reads the status again now, if connected.
+    public func refreshStatus() {
+        guard state == .connected, let connected else { return }
+        central.readStatus(connected)
+    }
+
+    /// Waits `seconds` on the connection's clock.
+    public func pause(for seconds: TimeInterval) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            _ = clock.schedule(after: seconds) { continuation.resume() }
+        }
+    }
+
+    /// Marks control as verified when a write that was first reported as not confirmed
+    /// turned out to have worked: the latest status, received on this link, shows the
+    /// change. Returns whether it did.
+    public func confirmLate(_ command: FridgeCommand) -> Bool {
+        guard hasFreshStatus, let status, Self.confirms(normalized(command), status) else { return false }
+        record(.event, [], note: "change confirmed late by a later status")
+        markVerified()
+        return true
     }
 
     // MARK: Sending
@@ -296,32 +371,43 @@ public final class FridgeConnection {
         case linkLost
     }
 
-    private func perform(_ requested: FridgeCommand) async -> SendResult {
+    private func perform(_ requested: FridgeCommand, asControlTest: Bool) async -> SendReport {
         lastSideEffect = nil
-        guard state == .connected, let peripheral = connected, let mac = savedFridge?.mac else { return .failed }
+        func report(_ failure: SendReport.Failure, wrote: Bool = false) -> SendReport {
+            SendReport(result: .failed, wrote: wrote, failure: failure)
+        }
+        if isControlTestRunning, !asControlTest {
+            record(.event, [], note: "not sent: a control test is running")
+            return report(.blocked)
+        }
+        guard state == .connected, let peripheral = connected, let mac = savedFridge?.mac else {
+            return report(.notConnected)
+        }
         let command = normalized(requested)
 
         if let status {
             // Nothing to change, and an unchanged status proves nothing about control.
-            if Self.confirms(command, status) { return .confirmed }
+            if Self.confirms(command, status) { return SendReport(result: .confirmed, wrote: false, failure: nil) }
             guard Self.canShow(command, status) else {
                 record(.event, [], note: "not sent: this firmware's status cannot show the change")
-                return .failed
+                return report(.notShownByStatus)
             }
         }
         guard central.canWrite(peripheral) else {
             markNoCommandCharacteristic()
-            return .failed
+            return report(.noCommandCharacteristic)
         }
 
+        var wrote = false
         // Older firmware does not take a new temperature in ECO; switch to MAX first.
         if case .setTemperature = command, status?.mode == .eco, legacyModeCodes {
-            let switched = await deliver(.setMode(.max, legacy: true), mac: mac, to: peripheral)
-            guard switched == .confirmed else { return finish(switched) }
+            let switched = await deliver(.setMode(.max, legacy: true), mac: mac, to: peripheral, wrote: &wrote)
+            guard switched == .confirmed else { return finish(switched, wrote: wrote) }
             markVerified()
             lastSideEffect = .switchedToMax
         }
-        return finish(await deliver(command, mac: mac, to: peripheral))
+        let outcome = await deliver(command, mac: mac, to: peripheral, wrote: &wrote)
+        return finish(outcome, wrote: wrote)
     }
 
     /// Mode commands follow the codes the box itself reports.
@@ -330,9 +416,12 @@ public final class FridgeConnection {
         return .setMode(mode, legacy: legacyModeCodes)
     }
 
-    private func deliver(_ command: FridgeCommand, mac: MacAddress, to peripheral: UUID) async -> Outcome {
+    private func deliver(
+        _ command: FridgeCommand, mac: MacAddress, to peripheral: UUID, wrote: inout Bool
+    ) async -> Outcome {
         for _ in 0..<Self.attemptsPerCommand {
             guard connected == peripheral else { return .linkLost }
+            wrote = true
             let confirmed = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
                 // Wait for the answer before writing, so no status can slip past.
                 let timer = clock.schedule(after: Self.confirmTimeout) { [weak self] in
@@ -342,26 +431,38 @@ public final class FridgeConnection {
                 central.write(command, mac: mac, to: peripheral)
                 // Ask for a fresh status instead of waiting for the next notification.
                 central.readStatus(peripheral)
+                pollWhileWaiting(peripheral)
             }
             if confirmed { return .confirmed }
         }
         return connected == peripheral ? .unconfirmed : .linkLost
     }
 
-    private func finish(_ outcome: Outcome) -> SendResult {
+    private func finish(_ outcome: Outcome, wrote: Bool) -> SendReport {
         switch outcome {
         case .confirmed:
             markVerified()
-            return .confirmed
+            return SendReport(result: .confirmed, wrote: wrote, failure: nil)
         case .unconfirmed:
             if control != .verified {
                 control = .readOnly
                 readOnlyReason = .unconfirmed
             }
-            return .failed
+            return SendReport(result: .failed, wrote: wrote, failure: .unconfirmed)
         case .linkLost:
             // The link dropped; that says nothing about whether writing works.
-            return .failed
+            return SendReport(result: .failed, wrote: wrote, failure: .linkLost)
+        }
+    }
+
+    /// With notifications down, read the status every few seconds while a write waits.
+    private func pollWhileWaiting(_ peripheral: UUID) {
+        guard isPollingStatus else { return }
+        waitPollTimer?.cancel()
+        waitPollTimer = clock.schedule(after: Self.waitPollInterval) { [weak self] in
+            guard let self, self.pending != nil, self.connected == peripheral else { return }
+            self.central.readStatus(peripheral)
+            self.pollWhileWaiting(peripheral)
         }
     }
 
@@ -384,6 +485,7 @@ public final class FridgeConnection {
     private func resolvePending(_ confirmed: Bool) {
         guard let current = pending else { return }
         pending = nil
+        waitPollTimer?.cancel()
         current.timer.cancel()
         current.continuation.resume(returning: confirmed)
     }
@@ -438,6 +540,7 @@ public final class FridgeConnection {
     private func radioLost() {
         resolvePending(false)
         connected = nil
+        hasFreshStatus = false
         reconnectScan = false
         connectTimer?.cancel()
         retryTimer?.cancel()
@@ -499,6 +602,7 @@ public final class FridgeConnection {
         resolvePending(false)
         target = nil
         connected = nil
+        hasFreshStatus = false
         connectTimer?.cancel()
         retryTimer?.cancel()
         pollTimer?.cancel()
@@ -562,10 +666,12 @@ public final class FridgeConnection {
     fileprivate func handleConnect(_ peripheral: UUID) {
         guard peripheral == target else { return }
         connected = peripheral
+        linkGeneration += 1
+        hasFreshStatus = false
+        isPollingStatus = false
         // Whatever status was held from before the link dropped is stale. It stays
         // visible while disconnected, but must not confirm a send on the new link.
         status = nil
-        statusReceivedAt = nil
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()
@@ -594,6 +700,7 @@ public final class FridgeConnection {
         guard peripheral == target else { return }
         let wasConnected = connected == peripheral
         connected = nil
+        hasFreshStatus = false
         pollTimer?.cancel()
         resolvePending(false)
         if wasConnected {
@@ -621,7 +728,8 @@ public final class FridgeConnection {
                 record(.incoming, frame.encode())
                 guard let parsed = FridgeStatus.parse(frame) else { continue }
                 status = parsed
-                statusReceivedAt = clock.now
+                hasFreshStatus = true
+                statusSequence += 1
                 if parsed.version == .v1, let modeByte = frame.payload.last {
                     legacyModeCodes = modeByte <= 1
                 }
@@ -641,6 +749,7 @@ public final class FridgeConnection {
         switch operation {
         case .subscribe:
             record(.event, [], note: "notifications failed (\(message)); reading status every 15 s")
+            isPollingStatus = true
             startPolling(peripheral)
         case .write:
             record(.event, [], note: "write failed: \(message)")
@@ -648,6 +757,7 @@ public final class FridgeConnection {
     }
 
     private func record(_ direction: LogEntry.Direction, _ bytes: [UInt8], note: String? = nil) {
+        logTotal += 1
         log.append(LogEntry(time: clock.now, direction: direction, bytes: bytes, note: note))
         if log.count > Self.logLimit { log.removeFirst(log.count - Self.logLimit) }
     }

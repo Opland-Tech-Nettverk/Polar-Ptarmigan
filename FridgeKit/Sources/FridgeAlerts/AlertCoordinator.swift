@@ -61,8 +61,7 @@ public final class AlertCoordinator {
     /// What was seen at the last look, to tell what changed.
     @ObservationIgnored private var lastState: ConnectionState
     @ObservationIgnored private var lastBox: UUID?
-    @ObservationIgnored private var lastReceivedAt: Date?
-    @ObservationIgnored private var lastStatus: FridgeStatus?
+    @ObservationIgnored private var lastSequence: Int
     @ObservationIgnored private var lastTarget: Int?
     /// The link is down and the engine has been told.
     @ObservationIgnored private var linkDown = false
@@ -82,6 +81,7 @@ public final class AlertCoordinator {
         self.engine = AlertEngine(enabled: enabled)
         self.lastState = connection.state
         self.lastBox = connection.savedFridge?.id
+        self.lastSequence = connection.statusSequence
     }
 
     /// Starts watching the connection. Calling it again does nothing.
@@ -90,10 +90,10 @@ public final class AlertCoordinator {
         started = true
         lastState = connection.state
         lastBox = connection.savedFridge?.id
-        lastReceivedAt = nil
+        lastSequence = connection.statusSequence
         lastTarget = connection.status?.targetC
         track()
-        handleStatus()
+        handleStatus(at: clock.now)
         updateTimer()
     }
 
@@ -103,7 +103,8 @@ public final class AlertCoordinator {
         withObservationTracking {
             _ = connection.state
             _ = connection.status
-            _ = connection.statusReceivedAt
+            _ = connection.statusSequence
+            _ = connection.hasFreshStatus
             _ = connection.savedFridge
         } onChange: { [weak self] in
             // Runs before the change has landed; look at it on the next turn.
@@ -123,7 +124,7 @@ public final class AlertCoordinator {
             boxWasReplaced()
         }
         handleState(connection.state, at: now, boxChanged: boxChanged)
-        handleStatus()
+        handleStatus(at: clock.now)
         updateTimer()
     }
 
@@ -132,7 +133,6 @@ public final class AlertCoordinator {
         engine.reset()
         linkDown = false
         lastTarget = nil
-        lastReceivedAt = nil
         notifier.cancelConnectionLost()
     }
 
@@ -165,21 +165,14 @@ public final class AlertCoordinator {
         scheduleConnectionLostIfPending()
     }
 
-    /// Takes a status that arrived since the last look. `statusReceivedAt` changes with
-    /// every status, even one with the same values, and is `nil` for the status that the
-    /// connection keeps from before a drop, which is therefore never taken.
-    private func handleStatus() {
-        guard let status = connection.status, let received = connection.statusReceivedAt else {
-            lastReceivedAt = nil
-            lastStatus = nil
-            return
-        }
-        // A new time marks a new status; a different value does too, should two arrive at
-        // the same instant.
-        guard received != lastReceivedAt || status != lastStatus else { return }
-        lastReceivedAt = received
-        lastStatus = status
-        feed(status, at: received)
+    /// Takes a status that arrived since the last look. `statusSequence` goes up with every
+    /// status, even one with the same values as the one before. `hasFreshStatus` is false
+    /// for the status the connection keeps from before a drop, which is therefore never taken.
+    private func handleStatus(at now: Date) {
+        guard connection.statusSequence != lastSequence else { return }
+        lastSequence = connection.statusSequence
+        guard connection.hasFreshStatus, let status = connection.status else { return }
+        feed(status, at: now)
     }
 
     private func feed(_ status: FridgeStatus, at time: Date) {
@@ -216,7 +209,7 @@ public final class AlertCoordinator {
         let now = clock.now
         // A status that has arrived on this link is still the box's state until a new one
         // says otherwise, so it counts as seen now.
-        if connection.state == .connected, let status = connection.status, connection.statusReceivedAt != nil {
+        if connection.state == .connected, connection.hasFreshStatus, let status = connection.status {
             feed(status, at: now)
         }
         post(engine.tick(at: now))
