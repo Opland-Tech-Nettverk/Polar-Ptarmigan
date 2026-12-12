@@ -11,7 +11,6 @@ export MSYS_NO_PATHCONV=1
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 name="ptarmigan-test-$$"
-run_id="${DEV_RUN:-ptarmigan-test}"
 
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
@@ -19,8 +18,6 @@ trap cleanup EXIT
 docker create --rm \
   --name "$name" \
   --label owner=ptarmigan \
-  --label "dev.run=${run_id}" \
-  --label "dev.title=${DEV_TITLE:-Ptarmigan FridgeKit tests}" \
   --cpus 2 --memory 6g \
   --tmpfs /work/FridgeKit/.build:rw,exec,size=2g \
   -w /work \

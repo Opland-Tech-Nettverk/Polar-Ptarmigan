@@ -37,7 +37,8 @@ public struct Frame: Equatable, Sendable {
         guard bytes[0] == startByte else { throw .badStart }
         guard bytes[bytes.count - 1] == endByte else { throw .badEnd }
         let length = Int(bytes[1])
-        guard bytes.count == length + overhead else { throw .badLength }
+        // An empty payload has no message type byte, so it is never a real frame.
+        guard length >= 1, bytes.count == length + overhead else { throw .badLength }
         let checksum = bytes[length + 2]
         guard checksum == checksumOf(bytes[0..<(length + 2)]) else { throw .badChecksum }
         return Frame(payload: Array(bytes[2..<(length + 2)]))

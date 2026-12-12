@@ -4,8 +4,10 @@ import PackageDescription
 let package = Package(
     name: "FridgeKit",
     platforms: [
-        .iOS(.v17),
-        .macOS(.v14),
+        // String form: the `.v26` constants need tools 6.2, and the Linux job
+        // builds with swift:6.0. Linux ignores this list.
+        .iOS("26.0"),
+        .macOS("26.0"),
     ],
     products: [
         .library(name: "FridgeProtocol", targets: ["FridgeProtocol"]),
