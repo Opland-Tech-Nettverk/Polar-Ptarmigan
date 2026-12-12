@@ -669,6 +669,9 @@ public final class FridgeConnection {
         linkGeneration += 1
         hasFreshStatus = false
         isPollingStatus = false
+        // Whatever status was held from before the link dropped is stale. It stays
+        // visible while disconnected, but must not confirm a send on the new link.
+        status = nil
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()

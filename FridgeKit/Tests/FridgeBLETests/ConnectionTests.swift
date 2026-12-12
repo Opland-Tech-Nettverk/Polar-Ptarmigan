@@ -154,11 +154,15 @@ private final class Harness {
     let suite: String
     let defaults: UserDefaults
     let connection: FridgeConnection
+    /// Only the harness that created the suite removes it, so a relaunch harness
+    /// that shares it cannot pull the storage out from under the first one.
+    private let ownsSuite: Bool
 
     /// - Parameters:
     ///   - suite: reuse another harness's storage, to simulate a relaunch.
     init(savedFridge: Bool = false, verifiedMac: String? = nil, suite: String? = nil) {
         self.suite = suite ?? "ptarmigan-tests-\(UUID().uuidString)"
+        ownsSuite = suite == nil
         defaults = UserDefaults(suiteName: self.suite)!
         if savedFridge {
             defaults.set(fridgeID.uuidString, forKey: "fridge.id")
@@ -170,7 +174,7 @@ private final class Harness {
     }
 
     deinit {
-        UserDefaults.standard.removePersistentDomain(forName: suite)
+        if ownsSuite { UserDefaults.standard.removePersistentDomain(forName: suite) }
     }
 
     /// Powers on, picks the synthetic box and brings the link up.
@@ -356,6 +360,27 @@ private final class Harness {
         #expect(h.connection.state == .connected)
         #expect(h.central.count(.readStatus(fridgeID)) == 2)
         #expect(h.central.count(.subscribe(fridgeID)) == 2)
+    }
+
+    @Test func staleStatusDoesNotConfirmASendAfterReconnect() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        h.central.disconnect()
+        // The last status stays visible while the link is down ...
+        #expect(h.connection.status?.targetC == 4)
+        // ... but a new link starts with no status.
+        h.central.becomeReady()
+        #expect(h.connection.status == nil)
+
+        // The old status showed target 4. A send of 4 right after reconnecting must
+        // still be written, and only a status from the new link may confirm it.
+        let task = Task { await h.connection.send(.setTemperature(4)) }
+        #expect(await settle { h.central.writes.count == 1 })
+
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        #expect(await task.value == .confirmed)
+        #expect(h.connection.status?.targetC == 4)
     }
 
     @Test func busyWhenConnectTimesOut() {
@@ -786,9 +811,11 @@ private final class Harness {
         #expect(await task.value == .confirmed)
         #expect(first.defaults.string(forKey: "fridge.verifiedMac") == fridgeHex)
 
-        // Next launch.
-        let relaunched = Harness(suite: first.suite)
-        #expect(relaunched.connection.control == .verified)
+        // Next launch. The first harness stays alive: it owns the stored suite.
+        withExtendedLifetime(first) {
+            let relaunched = Harness(suite: first.suite)
+            #expect(relaunched.connection.control == .verified)
+        }
     }
 
     @Test func storedVerificationForAnotherAddressIsIgnored() {

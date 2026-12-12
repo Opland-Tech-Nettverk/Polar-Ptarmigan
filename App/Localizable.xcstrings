@@ -1,24 +1,321 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
-    "Appen er under bygging." : {
+    "%@ har ikke tilgang til Bluetooth" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appen er under bygging."
+            "value" : "%@ har ikke tilgang til Bluetooth"
           }
         }
       }
     },
-    "Ptarmigan" : {
+    "%@, %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ptarmigan"
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "%lld °C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld °C"
+          }
+        }
+      }
+    },
+    "Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger."
+          }
+        }
+      }
+    },
+    "Bluetooth er av" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth er av"
+          }
+        }
+      }
+    },
+    "Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre."
+          }
+        }
+      }
+    },
+    "Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm."
+          }
+        }
+      }
+    },
+    "Fant %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fant %@"
+          }
+        }
+      }
+    },
+    "Finn kjøleboksen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finn kjøleboksen"
+          }
+        }
+      }
+    },
+    "Frakoblet. Prøver å koble til igjen …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frakoblet. Prøver å koble til igjen …"
+          }
+        }
+      }
+    },
+    "Funnet i nærheten" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funnet i nærheten"
+          }
+        }
+      }
+    },
+    "Glem denne kjøleboksen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem denne kjøleboksen"
+          }
+        }
+      }
+    },
+    "Ingen tilgang til Bluetooth" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingen tilgang til Bluetooth"
+          }
+        }
+      }
+    },
+    "Kjøleboks T3-01" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboks T3-01"
+          }
+        }
+      }
+    },
+    "Kobler til …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kobler til …"
+          }
+        }
+      }
+    },
+    "Mål %lld °C" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mål %lld °C"
+          }
+        }
+      }
+    },
+    "Opptatt eller utenfor rekkevidde" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opptatt eller utenfor rekkevidde"
+          }
+        }
+      }
+    },
+    "Ser du den ikke?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ser du den ikke?"
+          }
+        }
+      }
+    },
+    "Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen."
+          }
+        }
+      }
+    },
+    "Slå på boksen og hold telefonen i nærheten." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slå på boksen og hold telefonen i nærheten."
+          }
+        }
+      }
+    },
+    "Søk på nytt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søk på nytt"
+          }
+        }
+      }
+    },
+    "Søker etter kjølebokser …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Søker etter kjølebokser …"
+          }
+        }
+      }
+    },
+    "Tilkoblet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilkoblet"
+          }
+        }
+      }
+    },
+    "Velg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velg"
+          }
+        }
+      }
+    },
+    "Velger denne kjøleboksen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velger denne kjøleboksen"
+          }
+        }
+      }
+    },
+    "middels signal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "middels signal"
+          }
+        }
+      }
+    },
+    "sterkt signal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sterkt signal"
+          }
+        }
+      }
+    },
+    "svakt signal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "svakt signal"
+          }
+        }
+      }
+    },
+    "Åpne Innstillinger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Åpne Innstillinger"
           }
         }
       }
