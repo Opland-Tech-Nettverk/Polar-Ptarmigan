@@ -110,12 +110,12 @@ A version 1 status frame is 13 bytes long. Counting from the `68` as byte 0:
 |---|---|
 | 2 | Message type: `01` = reply to a read, `02` = notification |
 | 4 | Current temperature, signed byte, °C |
-| 6 | Battery protection: `1` = low, `2` = medium, `3` = high |
+| 6 | Battery protection: `0` = low, `1` = medium, `2` = high |
 | 7 | Target temperature, signed byte, °C |
 | 9 | Unit: `0` = °C |
 | 10 | Cooling mode: `3` = MAX, `4` = ECO |
 
-Example (synthetic): `68 09 01 00 01 00 01 02 00 00 04 7A 16` reads as current 1 °C, target 2 °C, battery protection low, °C, ECO.
+Example (synthetic): `68 09 01 00 01 00 01 02 00 00 04 7A 16` reads as current 1 °C, target 2 °C, battery protection medium, °C, ECO.
 
 Frames of other lengths come from other protocol versions; there, the byte before the checksum carries the version number and the field layout differs.
 

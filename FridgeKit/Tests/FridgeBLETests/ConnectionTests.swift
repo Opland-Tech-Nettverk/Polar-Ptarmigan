@@ -684,14 +684,14 @@ private final class Harness {
 
         let protection = Task { await h.connection.send(.setProtection(.high)) }
         #expect(await settle { h.central.writes.count == 2 })
-        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x04, protection: 0x03, notify: true))
+        h.central.deliver(statusFrame(current: 9, target: 4, modeByte: 0x04, protection: 0x02, notify: true))
         #expect(await protection.value == .confirmed)
     }
 
     @Test func commandAlreadyInEffectIsNotWritten() async {
         let h = Harness()
         h.connected()
-        h.central.deliver(statusFrame(current: 9, target: 2, modeByte: 0x04, protection: 0x02))
+        h.central.deliver(statusFrame(current: 9, target: 2, modeByte: 0x04, protection: 0x01))
         #expect(await h.connection.send(.setTemperature(2)) == .confirmed)
         #expect(await h.connection.send(.setMode(.eco, legacy: false)) == .confirmed)
         #expect(await h.connection.send(.setProtection(.medium)) == .confirmed)
@@ -797,7 +797,7 @@ private final class Harness {
         h.central.deliver(statusFrame(current: 9, target: 2, notify: true))
         #expect(await first.value == .confirmed)
         #expect(await settle { h.central.writes.count == 2 })
-        h.central.deliver(statusFrame(current: 9, target: 2, protection: 0x03, notify: true))
+        h.central.deliver(statusFrame(current: 9, target: 2, protection: 0x02, notify: true))
         #expect(await second.value == .confirmed)
     }
 
