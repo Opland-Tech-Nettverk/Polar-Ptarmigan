@@ -125,6 +125,12 @@ final class ManualClock: ConnectionClock {
         return item
     }
 
+    /// Moves time forward without running anything, as if the app had been suspended.
+    /// Actions that fell due stay queued; do not `advance` afterwards.
+    func skip(by seconds: TimeInterval) {
+        now = now.addingTimeInterval(seconds)
+    }
+
     /// Moves time forward and runs every action that falls due, in order.
     func advance(by seconds: TimeInterval) {
         let end = now.addingTimeInterval(seconds)
@@ -484,6 +490,37 @@ private final class Harness {
         // Nothing reconnects after the box is forgotten.
         h.central.disconnect()
         #expect(h.central.count(.connect(fridgeID)) == 1)
+    }
+
+    // MARK: Status freshness
+
+    @Test func everyStatusCountsEvenAnIdenticalOne() {
+        let h = Harness()
+        h.connected()
+        #expect(!h.connection.hasFreshStatus)
+        let before = h.connection.statusSequence
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        let status = h.connection.status
+        #expect(h.connection.hasFreshStatus)
+        #expect(h.connection.statusSequence == before + 1)
+
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        #expect(h.connection.status == status)
+        #expect(h.connection.statusSequence == before + 2)
+    }
+
+    @Test func aKeptStatusIsNotFreshOnTheNewLink() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        h.central.disconnect()
+        #expect(h.connection.status != nil)
+
+        h.central.becomeReady()
+        #expect(h.connection.status == nil)
+        #expect(!h.connection.hasFreshStatus)
+        h.central.deliver(statusFrame(current: 8, target: 4))
+        #expect(h.connection.hasFreshStatus)
     }
 
     // MARK: Frames and log

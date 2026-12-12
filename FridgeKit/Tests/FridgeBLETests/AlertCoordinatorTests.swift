@@ -1,0 +1,625 @@
+import Foundation
+import Testing
+import FridgeAlerts
+import FridgeBLE
+import FridgeProtocol
+
+// Drives a real `FridgeConnection` through the fake radio from ConnectionTests.swift and
+// checks what reaches a fake notification center. Names, addresses and temperatures are
+// synthetic.
+
+private let fridgeName = "SZ_SNM0A1B2C3D4E5F"
+private let fridgeHex = "0A1B2C3D4E5F"
+private let secondName = "SZ_SNM0F1E2D3C4B5A"
+private let fridgeID = UUID(uuidString: "6E0C2A51-3B7D-4F1A-9C2E-0A1B2C3D4E5F")!
+private let otherID = UUID(uuidString: "0F9E8D7C-6B5A-4932-8170-FEDCBA987654")!
+private let lostID = Notifier.identifier(for: .connectionLost)
+
+private func statusFrame(current: Int, target: Int) -> [UInt8] {
+    var bytes: [UInt8] = [
+        0x68, 0x09, 0x02, 0x00, UInt8(bitPattern: Int8(current)), 0x00,
+        0x01, UInt8(bitPattern: Int8(target)), 0x00, 0x00, 0x03,
+    ]
+    bytes.append(bytes.reduce(0, &+))
+    bytes.append(0x16)
+    return bytes
+}
+
+// MARK: Test doubles
+
+@MainActor
+private final class FakeNotificationCenter: NotificationCenterProviding {
+    var status: NotificationAuthorization = .allowed
+    var isAppActive = true
+    var promptAnswer = true
+    /// Keeps the permission prompt open until `answerPrompt`.
+    var holdPrompt = false
+    private(set) var promptCount = 0
+    private var open: CheckedContinuation<Bool, Never>?
+
+    /// Scheduled and not delivered yet, by identifier (a new request replaces the old).
+    private(set) var pending: [String: LocalNotification] = [:]
+    private(set) var delivered: [LocalNotification] = []
+
+    func authorization() async -> NotificationAuthorization { status }
+
+    func requestAuthorization() async -> Bool {
+        promptCount += 1
+        let answer: Bool
+        if holdPrompt {
+            answer = await withCheckedContinuation { open = $0 }
+        } else {
+            answer = promptAnswer
+        }
+        status = answer ? .allowed : .denied
+        return answer
+    }
+
+    func answerPrompt(_ allow: Bool) {
+        open?.resume(returning: allow)
+        open = nil
+    }
+
+    func add(_ notification: LocalNotification) async throws {
+        if notification.delay == nil {
+            pending[notification.identifier] = nil
+            delivered.append(notification)
+        } else {
+            pending[notification.identifier] = notification
+        }
+    }
+
+    func removeDelivered(identifiers: [String]) {
+        delivered.removeAll { identifiers.contains($0.identifier) }
+    }
+
+    func removePending(identifiers: [String]) {
+        for id in identifiers { pending[id] = nil }
+    }
+
+    /// The system delivers everything that was scheduled.
+    func deliverDue() {
+        delivered.append(contentsOf: pending.values)
+        pending = [:]
+    }
+
+    func delivered(_ kind: AlertKind) -> [LocalNotification] {
+        delivered.filter { $0.identifier == Notifier.identifier(for: kind) }
+    }
+}
+
+/// A moment `seconds` after the start of the manual clock.
+private func later(_ seconds: TimeInterval) -> Date {
+    Date(timeIntervalSince1970: 1_800_000_000 + seconds)
+}
+
+private func words(_ alert: Alert) -> AlertText {
+    AlertText(title: "\(alert.kind)", body: "\(alert)")
+}
+
+@MainActor
+private final class Harness {
+    let central = FakeCentral()
+    let clock = ManualClock()
+    let center = FakeNotificationCenter()
+    let suite = "ptarmigan-alert-tests-\(UUID().uuidString)"
+    let defaults: UserDefaults
+    let connection: FridgeConnection
+    let notifier: Notifier
+    let coordinator: AlertCoordinator
+
+    init() {
+        defaults = UserDefaults(suiteName: suite)!
+        connection = FridgeConnection(central: central, defaults: defaults, clock: clock)
+        let clock = self.clock
+        notifier = Notifier(center: center, text: words, now: { clock.now })
+        coordinator = AlertCoordinator(connection: connection, notifier: notifier, defaults: defaults, clock: clock)
+        coordinator.start()
+    }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+    }
+
+    /// Powers on, picks the synthetic box and brings the link up. Does not wait.
+    func connect() {
+        central.setState(.poweredOn)
+        central.known.insert(fridgeID)
+        connection.startScan()
+        central.advertise(fridgeName)
+        connection.choose(connection.discovered[0])
+        central.becomeReady()
+    }
+
+    func send(current: Int, target: Int) {
+        central.deliver(statusFrame(current: current, target: target))
+    }
+
+    /// Lets observation callbacks and queued notification work run.
+    func settle() async {
+        for _ in 0..<3 {
+            for _ in 0..<50 { await Task.yield() }
+            await notifier.waitUntilIdle()
+        }
+    }
+
+    /// Moves time forward in small steps, letting everything settle after each.
+    func advance(_ seconds: TimeInterval) async {
+        var left = seconds
+        while left > 0 {
+            let step = min(10, left)
+            clock.advance(by: step)
+            left -= step
+            await settle()
+        }
+    }
+}
+
+// MARK: Forgetting and swapping the box
+
+@MainActor
+struct AlertCoordinatorTests {
+    @Test func forgettingTheBoxIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.connection.forget()
+        await h.settle()
+        #expect(h.connection.state == .idle)
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func forgettingAfterADropWithdrawsTheScheduledNotification() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+
+        h.connection.forget()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func choosingAnotherBoxIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.connection.startScan()
+        h.central.advertise(secondName, id: otherID)
+        guard let second = h.connection.discovered.first(where: { $0.id == otherID }) else {
+            Issue.record("the second box was not discovered")
+            return
+        }
+        h.connection.choose(second)
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func aNewBoxStartsWithoutTheOldBoxsState() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.connection.forget()
+        await h.settle()
+        // Back to a box that drops before it has said anything: no cooling status to go on.
+        h.connect()
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    // MARK: Connection lost
+
+    @Test func aSteadyCoolingBoxCountsAsCoolingUntilTheLinkDrops() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        // Four quiet minutes: no new status, the link is up.
+        await h.advance(240)
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+    }
+
+    @Test func aBoxThatHeldItsTemperatureIsNotReported() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 4, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    @Test func comingBackCancelsTheScheduledNotification() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        await h.advance(120)
+        h.central.becomeReady()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.delivered(.connectionLost).isEmpty)
+    }
+
+    @Test func theInAppAlertDoesNotDoubleTheScheduledOne() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+
+        // Gone for just over five minutes. The system delivers its notification on time;
+        // the app's own tick then raises the same alert a moment later.
+        await h.advance(301)
+        h.center.deliverDue()
+        await h.advance(60)
+        #expect(h.center.delivered(.connectionLost).count == 1)
+    }
+
+    @Test func aNotificationLeftByAnEarlierRunIsWithdrawnWhenTheBoxIsConnected() async throws {
+        let h = Harness()
+        // An earlier run of the app scheduled it; this run has not seen the drop.
+        try await h.center.add(LocalNotification(identifier: lostID, title: "t", body: "b", delay: 300))
+        #expect(h.center.pending[lostID] != nil)
+        h.connect()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    @Test func aNotificationLeftByAnEarlierRunIsWithdrawnAtStartWhenAlreadyConnected() async throws {
+        let h = Harness()
+        h.connect()
+        await h.settle()
+        try await h.center.add(LocalNotification(identifier: lostID, title: "t", body: "b", delay: 300))
+
+        // A second coordinator, as after a relaunch with the link already up.
+        let again = AlertCoordinator(
+            connection: h.connection, notifier: h.notifier, defaults: h.defaults, clock: h.clock
+        )
+        again.start()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    @Test func aDeliveredNotificationIsRemovedWhenTheBoxIsBack() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        await h.advance(301)
+        h.center.deliverDue()
+        #expect(h.center.delivered(.connectionLost).count == 1)
+
+        h.central.becomeReady()
+        await h.settle()
+        #expect(h.center.delivered(.connectionLost).isEmpty)
+    }
+
+    @Test func aStatusMinutesOldOnTheSameLinkStillCountsAsCooling() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        // The phone is locked in a pocket: no tick runs, no new status arrives, and the box
+        // drives out of range four minutes later.
+        h.clock.skip(by: 240)
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+    }
+
+    @Test func aStatusFromAnEarlierLinkDoesNotCountAsCooling() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        h.central.becomeReady()
+        await h.settle()
+        h.clock.skip(by: 240)
+        // The new link never brought a status.
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    @Test func turningBluetoothOffIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.setState(.poweredOff)
+        await h.settle()
+        #expect(h.connection.state == .bluetoothOff)
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func turningBluetoothOffAfterADropWithdrawsTheNotification() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        h.central.setState(.poweredOff)
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func revokedPermissionIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.setState(.unauthorized)
+        await h.settle()
+        #expect(h.connection.state == .unauthorized)
+        await h.advance(600)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func aDropWhileTheAlertIsOffSchedulesNothingUntilItIsTurnedOn() async {
+        let h = Harness()
+        h.coordinator.enabled.remove(.connectionLost)
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+
+        await h.advance(100)
+        h.coordinator.enabled.insert(.connectionLost)
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 200)
+
+        h.coordinator.enabled.remove(.connectionLost)
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+    }
+
+    // MARK: Statuses
+
+    @Test func identicalStatusesAreStillSeen() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        // The same status again and again, as a steady box sends it.
+        for _ in 0..<4 {
+            await h.advance(150)
+            h.send(current: 9, target: 6)
+            await h.settle()
+        }
+        #expect(h.center.delivered(.tooWarm).count == 1)
+        await h.advance(900)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func aStatusInTheSameTurnAsTheConnectionIsTaken() async {
+        let h = Harness()
+        h.connect()
+        // No settling between the link coming up and the status.
+        h.send(current: 9, target: 6)
+        await h.settle()
+        // The clock starts with the status, not with the first tick after it.
+        await h.advance(600)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func targetReachedAfterACoolingChangeOnly() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 6)
+        await h.settle()
+        h.send(current: 7, target: 2)
+        await h.settle()
+        #expect(h.center.delivered.isEmpty)
+        h.send(current: 2, target: 2)
+        await h.settle()
+        #expect(h.center.delivered(.targetReached).count == 1)
+
+        // Raising the target above the temperature is not a request to cool.
+        h.send(current: 2, target: 8)
+        await h.settle()
+        h.send(current: 8, target: 8)
+        await h.settle()
+        #expect(h.center.delivered(.targetReached).count == 1)
+    }
+
+    @Test func noPermissionPromptWhileTheAppIsInTheBackground() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        h.center.isAppActive = false
+        h.connect()
+        h.send(current: 6, target: 6)
+        await h.settle()
+        h.send(current: 7, target: 2)
+        await h.settle()
+        h.send(current: 2, target: 2)
+        await h.settle()
+        #expect(h.center.promptCount == 0)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func theEnabledKindsAreSavedAndLoaded() async {
+        let h = Harness()
+        #expect(h.coordinator.enabled == Set(AlertKind.allCases))
+        h.coordinator.enabled = [.tooWarm, .connectionLost]
+        #expect(h.defaults.stringArray(forKey: AlertCoordinator.enabledKey) == ["tooWarm", "connectionLost"])
+
+        let again = AlertCoordinator(
+            connection: h.connection, notifier: h.notifier, defaults: h.defaults, clock: h.clock
+        )
+        #expect(again.enabled == [.tooWarm, .connectionLost])
+    }
+}
+
+// MARK: Notifier
+
+@MainActor
+struct NotifierTests {
+    private func make() -> (FakeNotificationCenter, Notifier) {
+        let center = FakeNotificationCenter()
+        return (center, Notifier(center: center, text: words, now: { later(0) }))
+    }
+
+    private func yieldUntil(_ condition: () -> Bool) async {
+        for _ in 0..<1_000 where !condition() { await Task.yield() }
+    }
+
+    @Test func aCancelIsNotOvertakenByAScheduleWaitingForPermission() async {
+        let (center, notifier) = make()
+        center.status = .notDetermined
+        center.holdPrompt = true
+        notifier.scheduleConnectionLost(at: later(300))
+        notifier.cancelConnectionLost()
+        await yieldUntil { center.promptCount == 1 }
+        center.answerPrompt(true)
+        await notifier.waitUntilIdle()
+        #expect(center.pending.isEmpty)
+    }
+
+    @Test func aLaterScheduleSurvivesAnEarlierCancel() async {
+        let (center, notifier) = make()
+        notifier.scheduleConnectionLost(at: later(100))
+        notifier.cancelConnectionLost()
+        notifier.scheduleConnectionLost(at: later(200))
+        await notifier.waitUntilIdle()
+        #expect(center.pending[lostID]?.delay == 200)
+    }
+
+    @Test func aDenialIsNotRemembered() async {
+        let (center, notifier) = make()
+        center.status = .denied
+        notifier.post(.targetReached(3))
+        await notifier.waitUntilIdle()
+        #expect(center.delivered.isEmpty)
+
+        // The user allows notifications in Settings while the app runs.
+        center.status = .allowed
+        notifier.post(.targetReached(3))
+        await notifier.waitUntilIdle()
+        #expect(center.delivered.count == 1)
+
+        // And takes the permission away again.
+        center.status = .denied
+        notifier.post(.targetReached(2))
+        await notifier.waitUntilIdle()
+        #expect(center.delivered.count == 1)
+    }
+
+    @Test func asksOnlyWhileTheAppIsActive() async {
+        let (center, notifier) = make()
+        center.status = .notDetermined
+        center.isAppActive = false
+        notifier.post(.targetReached(3))
+        await notifier.waitUntilIdle()
+        #expect(center.promptCount == 0)
+        #expect(center.delivered.isEmpty)
+
+        center.isAppActive = true
+        notifier.post(.targetReached(3))
+        await notifier.waitUntilIdle()
+        #expect(center.promptCount == 1)
+        #expect(center.delivered.count == 1)
+    }
+
+    @Test func concurrentRequestsShareOnePrompt() async {
+        let (center, notifier) = make()
+        center.status = .notDetermined
+        center.holdPrompt = true
+        async let first = notifier.requestAuthorizationIfNeeded()
+        async let second = notifier.requestAuthorizationIfNeeded()
+        await yieldUntil { center.promptCount >= 1 }
+        for _ in 0..<50 { await Task.yield() }
+        center.answerPrompt(true)
+        #expect(await first)
+        #expect(await second)
+        #expect(center.promptCount == 1)
+    }
+
+    @Test func aScheduledConnectionLostReplacesNothingElse() async {
+        let (center, notifier) = make()
+        notifier.post(.targetReached(3))
+        notifier.scheduleConnectionLost(at: later(300))
+        await notifier.waitUntilIdle()
+        #expect(center.delivered(.targetReached).count == 1)
+        #expect(center.pending[lostID] != nil)
+        // The immediate alert is the same one the system will deliver, so it is not repeated.
+        notifier.post(.connectionLost)
+        await notifier.waitUntilIdle()
+        #expect(center.delivered(.connectionLost).isEmpty)
+    }
+
+    @Test func connectionLostIsPostedImmediatelyWhenNothingIsScheduled() async {
+        let (center, notifier) = make()
+        notifier.post(.connectionLost)
+        await notifier.waitUntilIdle()
+        #expect(center.delivered(.connectionLost).count == 1)
+    }
+
+    @Test func aScheduleThatWaitedForPermissionStillFiresOnTime() async {
+        let center = FakeNotificationCenter()
+        let clock = ManualClock()
+        let notifier = Notifier(center: center, text: words, now: { clock.now })
+        center.status = .notDetermined
+        center.holdPrompt = true
+        notifier.scheduleConnectionLost(at: clock.now.addingTimeInterval(300))
+        await yieldUntil { center.promptCount == 1 }
+        // The prompt stays open for 100 seconds.
+        clock.skip(by: 100)
+        center.answerPrompt(true)
+        await notifier.waitUntilIdle()
+        #expect(center.pending[lostID]?.delay == 200)
+    }
+
+    @Test func aDeadlineThatHasPassedIsDeliveredAtOnce() async {
+        let center = FakeNotificationCenter()
+        let clock = ManualClock()
+        let notifier = Notifier(center: center, text: words, now: { clock.now })
+        notifier.scheduleConnectionLost(at: clock.now.addingTimeInterval(-10))
+        await notifier.waitUntilIdle()
+        #expect(center.pending.isEmpty)
+        #expect(center.delivered(.connectionLost).count == 1)
+        // And the in-app alert for the same drop does not repeat it.
+        notifier.post(.connectionLost)
+        await notifier.waitUntilIdle()
+        #expect(center.delivered(.connectionLost).count == 1)
+    }
+}

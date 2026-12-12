@@ -1,0 +1,78 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "%lld °C, %lld grader over målet de siste 10 minuttene." : {
+      "comment" : "Body of the too-warm alert. First the current temperature, then how many degrees it is above the target.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld °C, %2$lld grader over målet de siste 10 minuttene."
+          }
+        }
+      }
+    },
+    "Den har vært borte i over 5 minutter." : {
+      "comment" : "Body of the connection-lost alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den har vært borte i over 5 minutter."
+          }
+        }
+      }
+    },
+    "Kjøleboksen er for varm" : {
+      "comment" : "Title of the too-warm alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboksen er for varm"
+          }
+        }
+      }
+    },
+    "Kjøleboksen har nådd målet" : {
+      "comment" : "Title of the target-reached alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboksen har nådd målet"
+          }
+        }
+      }
+    },
+    "Mistet kontakten med kjøleboksen" : {
+      "comment" : "Title of the connection-lost alert.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistet kontakten med kjøleboksen"
+          }
+        }
+      }
+    },
+    "Nå %lld °C." : {
+      "comment" : "Body of the target-reached alert. The value is the current temperature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nå %lld °C."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
