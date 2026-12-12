@@ -331,13 +331,13 @@
         }
       }
     },
-    "Satt tilbake til %@ … bekreftet (sent) ✓" : {
+    "Satt tilbake til %@ … bekreftet etter en stund ✓" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Satt tilbake til %@ … bekreftet (sent) ✓"
+            "value" : "Satt tilbake til %@ … bekreftet etter en stund ✓"
           }
         }
       }
@@ -364,13 +364,13 @@
         }
       }
     },
-    "Sendte %@ … bekreftet (sent) ✓" : {
+    "Sendte %@ … bekreftet etter en stund ✓" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sendte %@ … bekreftet (sent) ✓"
+            "value" : "Sendte %@ … bekreftet etter en stund ✓"
           }
         }
       }
@@ -470,6 +470,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Testen kan ikke avgjøres: boksen sender ikke statusendringer, så en endring kan ha blitt oversett. Sjekk modusen på boksen og prøv igjen."
+          }
+        }
+      }
+    },
+    "Testen sendte ingenting: statusen viste allerede den nye modusen, eller denne boksen kan ikke vise modusen i statusen. Prøv igjen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testen sendte ingenting: statusen viste allerede den nye modusen, eller denne boksen kan ikke vise modusen i statusen. Prøv igjen."
           }
         }
       }

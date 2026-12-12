@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 /// Hidden diagnostics page: connection facts, the in-app control test and the frame log.
 ///
-/// The entry point (five taps on the model line in settings) is wired elsewhere.
+/// It is opened from the settings screen: five quick taps on the model line, or the
+/// "Diagnostikk" accessibility action on that line.
 struct DiagnosticsView: View {
     let connection: FridgeConnection
     @State private var test: ControlTest
@@ -152,7 +153,7 @@ struct DiagnosticsView: View {
         switch outcome {
         case .confirmed: "checkmark.circle.fill"
         case .notConfirmed: "xmark.circle.fill"
-        case .inconclusive, .interrupted, .noCommandCharacteristic: "exclamationmark.triangle.fill"
+        case .inconclusive, .notSent, .interrupted, .noCommandCharacteristic: "exclamationmark.triangle.fill"
         }
     }
 
@@ -160,7 +161,7 @@ struct DiagnosticsView: View {
         switch outcome {
         case .confirmed: .green
         case .notConfirmed: .red
-        case .inconclusive, .interrupted, .noCommandCharacteristic: .orange
+        case .inconclusive, .notSent, .interrupted, .noCommandCharacteristic: .orange
         }
     }
 

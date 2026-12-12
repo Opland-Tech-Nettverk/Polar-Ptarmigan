@@ -51,7 +51,8 @@ final class CommandSender {
     }
 
     /// How the sender reaches the box. Set when the screen appears and whenever
-    /// the connection changes; taps before that are ignored.
+    /// the connection changes. While it is nil, a command that comes up for delivery counts
+    /// as failed (the screen shows the failure notice), it is not silently dropped.
     @ObservationIgnored var send: Send?
 
     @ObservationIgnored private var queue: [Kind: FridgeCommand] = [:]
