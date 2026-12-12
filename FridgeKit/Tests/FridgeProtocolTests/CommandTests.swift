@@ -30,7 +30,7 @@ private let allCommands: [FridgeCommand] = [
 }
 
 @Test func macRejectsOthers() {
-    #expect(MacAddress(advertisedName: "S3XY_STRIP_673DCA") == nil)
+    #expect(MacAddress(advertisedName: "XY_BUTTONS_123ABC") == nil)
     #expect(MacAddress(advertisedName: "SZ_SNM123") == nil)
     #expect(MacAddress(advertisedName: "") == nil)
     #expect(MacAddress(advertisedName: "SZ_SNM") == nil)
@@ -42,6 +42,8 @@ private let allCommands: [FridgeCommand] = [
     #expect(MacAddress(advertisedName: "SZ_SNM0A1B2C3D4E5F ") == nil)
     #expect(MacAddress(advertisedName: " SZ_SNM0A1B2C3D4E5F") == nil)
     #expect(MacAddress(advertisedName: "SZ_SNM0A:1B:2C:3D:4E:5F") == nil)
+    // Right length (18 bytes) and prefix, but none of the twelve characters is hex.
+    #expect(MacAddress(advertisedName: "SZ_SNMZZZZZZZZZZZZ") == nil)
     // Non-ASCII digits and signs must not slip through number parsing.
     #expect(MacAddress(advertisedName: "SZ_SNM+A1B2C3D4E5F") == nil)
     #expect(MacAddress(advertisedName: "SZ_SNM\u{0663}A1B2C3D4E5F") == nil)
@@ -53,9 +55,16 @@ private let allCommands: [FridgeCommand] = [
     #expect(try JSONDecoder().decode(MacAddress.self, from: data) == mac)
 }
 
-@Test func macDecodingRejectsWrongLength() {
-    let data = Data(#"{"bytes":[1,2,3]}"#.utf8)
-    #expect(throws: DecodingError.self) { try JSONDecoder().decode(MacAddress.self, from: data) }
+@Test(arguments: [
+    #"{"bytes":[]}"#,
+    #"{"bytes":[1,2,3]}"#,
+    #"{"bytes":[1,2,3,4,5,6,7]}"#,
+    #"{}"#,
+    #"{"bytes":[1,2,3,4,5,256]}"#,
+    #"{"bytes":[1,2,3,4,5,-1]}"#,
+])
+func macDecodingRejectsInvalidJSON(json: String) {
+    #expect(throws: DecodingError.self) { try JSONDecoder().decode(MacAddress.self, from: Data(json.utf8)) }
 }
 
 // MARK: Commands
@@ -88,6 +97,15 @@ private let allCommands: [FridgeCommand] = [
     #expect(FridgeCommand.temperatureRange == -22...10)
 }
 
+@Test func fullFramesMatchHandComputedBytes() {
+    let mac = syntheticMac()
+    // Worked out by hand, independent of the code under test: length, command, value, masked address, checksum.
+    #expect(FridgeCommand.setTemperature(-22).frame(mac: mac).encode()
+        == [0x68, 0x0A, 0x03, 0xEA, 0x00, 0x00, 0x09, 0x18, 0x2F, 0x3E, 0x4D, 0x5C, 0x96, 0x16])
+    #expect(FridgeCommand.setProtection(.high).frame(mac: mac).encode()
+        == [0x68, 0x08, 0x04, 0x02, 0x0E, 0x1F, 0x28, 0x39, 0x4A, 0x5B, 0xA9, 0x16])
+}
+
 @Test func protectionCodes() {
     let mac = syntheticMac()
     // XOR of the synthetic address with 0x04.
@@ -116,15 +134,15 @@ private let allCommands: [FridgeCommand] = [
     }
 }
 
-@Test func commandTypeHasNoWayToBuildOtherBytes() {
-    // The three cases are the whole surface: exhaustive switch, no raw-byte case. If someone adds a
-    // case, this switch stops compiling and the allowed-bytes test above has to be extended.
+@Test func commandCasesAreExhaustivelyListed() {
+    // If a case is added to `FridgeCommand`, this switch stops compiling. That is the cue to extend
+    // `allCommands` and to re-check that the new case only uses the allowed command bytes.
     for command in allCommands {
         switch command {
         case .setTemperature, .setMode, .setProtection: break
         }
     }
-    // Any value the cases can take (including extreme temperatures) stays inside the three allowed bytes.
+    // Extreme temperatures still produce the temperature command byte only.
     let mac = syntheticMac()
     for t in [Int.min, -1000, -23, -22, 0, 10, 11, 1000, Int.max] {
         #expect(FridgeCommand.setTemperature(t).frame(mac: mac).payload[0] == 0x03)

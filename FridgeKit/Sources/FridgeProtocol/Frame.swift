@@ -25,8 +25,10 @@ public struct Frame: Equatable, Sendable {
 
     public let payload: [UInt8]
 
+    /// Internal on purpose: outside this module a frame only comes from `decode` or `FridgeCommand.frame(mac:)`.
+    ///
     /// - Precondition: `payload.count` is at most 255, so the length fits in one byte.
-    public init(payload: [UInt8]) {
+    init(payload: [UInt8]) {
         precondition(payload.count <= Frame.maxPayloadCount, "payload too long for one frame")
         self.payload = payload
     }
