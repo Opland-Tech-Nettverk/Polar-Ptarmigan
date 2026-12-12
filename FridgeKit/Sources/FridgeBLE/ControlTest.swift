@@ -64,6 +64,9 @@ public final class ControlTest {
         /// The box did not show the change, even after a retry and a short wait.
         /// The address is probably wrong, but the box may also have refused the change.
         case notConfirmed
+        /// Nothing was written: the status already showed the new mode (or this firmware's status
+        /// cannot show the change), so the test cannot say anything about control.
+        case notSent
         /// Status notifications are down, so a change could have gone unseen.
         case inconclusive
         /// The link dropped during the test, which says nothing about control.
@@ -148,8 +151,9 @@ public final class ControlTest {
             if lostLink { return .interrupted }
             return connection.isPollingStatus ? .inconclusive : .notConfirmed
         case .notShownByStatus, .noCommandCharacteristic, nil:
-            // Nothing was written, or nothing proves the write failed.
-            return lostLink ? .interrupted : .inconclusive
+            if lostLink { return .interrupted }
+            // Nothing was written, so there is nothing to say about the write itself.
+            return report.wrote ? .inconclusive : .notSent
         }
     }
 

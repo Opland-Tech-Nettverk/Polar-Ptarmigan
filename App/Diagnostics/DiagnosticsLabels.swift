@@ -81,12 +81,12 @@ enum DiagnosticsLabels {
         switch (step.kind, step.result) {
         case (.sent, .confirmed): return String(localized: "Sendte \(mode) … bekreftet ✓", table: "Diagnostics")
         case (.sent, .confirmedLate):
-            return String(localized: "Sendte \(mode) … bekreftet (sent) ✓", table: "Diagnostics")
+            return String(localized: "Sendte \(mode) … bekreftet etter en stund ✓", table: "Diagnostics")
         case (.sent, .notConfirmed): return String(localized: "Sendte \(mode) … ikke bekreftet ✗", table: "Diagnostics")
         case (.restored, .confirmed):
             return String(localized: "Satt tilbake til \(mode) … bekreftet ✓", table: "Diagnostics")
         case (.restored, .confirmedLate):
-            return String(localized: "Satt tilbake til \(mode) … bekreftet (sent) ✓", table: "Diagnostics")
+            return String(localized: "Satt tilbake til \(mode) … bekreftet etter en stund ✓", table: "Diagnostics")
         case (.restored, .notConfirmed):
             return String(localized: "Satt tilbake til \(mode) … ikke bekreftet ✗", table: "Diagnostics")
         }
@@ -105,6 +105,11 @@ enum DiagnosticsLabels {
             String(
                 localized:
                     "Boksen bekreftet ikke endringen. Sjekk modusen på boksen. Hvis den ikke endret seg, stemmer trolig ikke MAC-adressen fra navnet.",
+                table: "Diagnostics")
+        case .notSent:
+            String(
+                localized:
+                    "Testen sendte ingenting: statusen viste allerede den nye modusen. Prøv igjen.",
                 table: "Diagnostics")
         case .inconclusive:
             String(

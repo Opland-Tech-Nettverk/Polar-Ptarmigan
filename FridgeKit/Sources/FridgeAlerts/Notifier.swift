@@ -152,6 +152,11 @@ public final class Notifier {
         }
     }
 
+    /// What the user has said about notifications right now (for the settings screen).
+    public func authorization() async -> NotificationAuthorization {
+        await center.authorization()
+    }
+
     /// Returns when every step queued so far has finished.
     public func waitUntilIdle() async {
         await tail?.value

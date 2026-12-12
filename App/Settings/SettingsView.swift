@@ -1,0 +1,462 @@
+import FridgeAlerts
+import FridgeBLE
+import FridgeProtocol
+import SwiftUI
+import UIKit
+
+/// Settings: alerts, quick picks, the box, and about. Pushed from the gear on the main screen.
+///
+/// Cards are glass; the rows inside them are plain, so there is never glass on glass.
+/// The hidden entry to diagnostics is five quick taps on the model line (see
+/// `TapSequenceDetector`), which VoiceOver users reach as the "Diagnostikk" action.
+struct SettingsView: View {
+    let connection: FridgeConnection
+    let presets: PresetStore
+    let alerts: AlertCoordinator
+    let notifier: Notifier
+    let onOpenDiagnostics: () -> Void
+
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var authorization: NotificationAuthorization = .allowed
+    @State private var confirmingForget = false
+    @State private var taps = TapSequenceDetector()
+    /// Counts resets of the quick picks, so a name being edited gives way to the defaults.
+    @State private var presetResets = 0
+
+    static let repositoryURL = URL(string: "https://github.com/Opland-Tech-Nettverk/Polar-Ptarmigan")!
+
+    init(
+        connection: FridgeConnection,
+        presets: PresetStore,
+        alerts: AlertCoordinator,
+        notifier: Notifier,
+        onOpenDiagnostics: @escaping () -> Void = {}
+    ) {
+        self.connection = connection
+        self.presets = presets
+        self.alerts = alerts
+        self.notifier = notifier
+        self.onOpenDiagnostics = onOpenDiagnostics
+    }
+
+    var body: some View {
+        ScrollView {
+            GlassEffectContainer {
+                VStack(alignment: .leading, spacing: 12) {
+                    alertsSection
+                    presetsSection
+                    boxSection
+                    aboutSection
+                    forgetButton
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background { PtBackdrop() }
+        .navigationTitle(Text("Innstillinger", tableName: "Settings"))
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await refreshAuthorization(askingIfUndecided: true) }
+        // The user may have changed the permission in the system's Settings.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await refreshAuthorization(askingIfUndecided: true) } }
+        }
+        .confirmationDialog(
+            Text("Glem kjøleboksen?", tableName: "Settings"),
+            isPresented: $confirmingForget,
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) {
+                connection.forget()
+            } label: {
+                Text("Glem denne kjøleboksen", tableName: "Settings")
+            }
+            Button(role: .cancel) {} label: {
+                Text("Avbryt", tableName: "Settings")
+            }
+        } message: {
+            Text(
+                "Appen kobler ikke til boksen igjen før du velger en boks på nytt.",
+                tableName: "Settings"
+            )
+        }
+    }
+
+    // MARK: Alerts
+
+    private var alertsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Varsler", tableName: "Settings"))
+            SettingsCard {
+                ForEach(Array(AlertKind.allCases.enumerated()), id: \.element) { index, kind in
+                    if index > 0 { Divider() }
+                    alertRow(kind)
+                }
+                if NotificationHint.isShown(authorization: authorization, enabled: alerts.enabled) {
+                    Divider()
+                    notificationHint
+                }
+            }
+        }
+    }
+
+    private func alertRow(_ kind: AlertKind) -> some View {
+        Toggle(isOn: binding(for: kind)) {
+            VStack(alignment: .leading, spacing: 2) {
+                kind.title
+                    .font(.body)
+                kind.detail
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .tint(PtTheme.success)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: 44)
+    }
+
+    private var notificationHint: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(
+                    "Varsler er slått av for \(FridgeDisplay.appName). Slå dem på i Innstillinger, ellers får du ikke beskjed.",
+                    tableName: "Settings"
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: "bell.slash")
+                    .foregroundStyle(PtTheme.warning)
+            }
+            Button(action: openNotificationSettings) {
+                Text("Åpne Innstillinger", tableName: "Settings")
+            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func binding(for kind: AlertKind) -> Binding<Bool> {
+        Binding(
+            get: { alerts.enabled.contains(kind) },
+            set: { isOn in
+                if isOn {
+                    alerts.enabled.insert(kind)
+                    // Turning an alert on is the moment to ask for permission.
+                    Task {
+                        await notifier.requestAuthorizationIfNeeded()
+                        await refreshAuthorization()
+                    }
+                } else {
+                    alerts.enabled.remove(kind)
+                }
+            }
+        )
+    }
+
+    /// Reads what the user has decided about notifications. While nothing is decided, and an
+    /// alert is on, it also asks, so the prompt does not wait for the first alert to be missed.
+    private func refreshAuthorization(askingIfUndecided: Bool = false) async {
+        authorization = await notifier.authorization()
+        if askingIfUndecided, authorization == .notDetermined {
+            await alerts.requestAuthorizationIfWanted()
+            authorization = await notifier.authorization()
+        }
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+    }
+
+    // MARK: Quick picks
+
+    private var presetsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Hurtigvalg", tableName: "Settings"))
+            SettingsCard {
+                ForEach(presets.presets) { preset in
+                    PresetRow(preset: preset, resets: presetResets) { updated in update(updated) }
+                    Divider()
+                }
+                Button {
+                    // Tells the rows to drop what is being typed first, so it cannot overwrite the defaults.
+                    presetResets += 1
+                    presets.resetToDefaults()
+                } label: {
+                    Text("Tilbakestill til standard", tableName: "Settings")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(PtTheme.accent)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 44)
+                .disabled(!PresetEditing.differsFromDefaults(presets.presets))
+            }
+        }
+    }
+
+    private func update(_ preset: Preset) {
+        guard let index = presets.presets.firstIndex(where: { $0.id == preset.id }) else { return }
+        presets.presets[index] = preset
+    }
+
+    // MARK: The box
+
+    private var boxSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Kjøleboksen", tableName: "Settings"))
+            SettingsCard {
+                ValueRow(
+                    title: Text("Navn", tableName: "Settings"),
+                    value: connection.savedFridge.map { FridgeDisplay.shortName($0.name) } ?? "–"
+                )
+                Divider()
+                modelRow
+                Divider()
+                ValueRow(
+                    title: Text("Tilkobling", tableName: "Settings"),
+                    value: connection.state.statusText
+                )
+            }
+        }
+    }
+
+    /// "T3-01 · protokoll v1", or just "T3-01" while the protocol version is not known.
+    private var modelText: String {
+        guard let number = ModelLine.protocolNumber(connection.status?.version) else { return "T3-01" }
+        return String(localized: "T3-01 · protokoll v\(number)", table: "Settings")
+    }
+
+    /// The model line. Five quick taps open diagnostics; VoiceOver gets an action for it.
+    private var modelRow: some View {
+        ValueRow(
+            title: Text("Modell", tableName: "Settings"),
+            value: modelText
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if taps.tap(at: Date()) { onOpenDiagnostics() }
+        }
+        .accessibilityAction(named: Text("Diagnostikk", tableName: "Settings")) {
+            onOpenDiagnostics()
+        }
+    }
+
+    // MARK: About
+
+    private var aboutSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Om appen", tableName: "Settings"))
+            SettingsCard {
+                ValueRow(title: Text("Versjon", tableName: "Settings"), value: AppVersion.text())
+                Divider()
+                HStack {
+                    Text("Kildekode", tableName: "Settings")
+                    Spacer(minLength: 8)
+                    Link(destination: Self.repositoryURL) {
+                        Text(verbatim: "GitHub")
+                    }
+                }
+                .font(.body)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 44)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isLink)
+                Divider()
+                ValueRow(title: Text("Lisens", tableName: "Settings"), value: "PolyForm Strict 1.0.0")
+            }
+        }
+    }
+
+    // MARK: Forget
+
+    private var forgetButton: some View {
+        Button(role: .destructive) {
+            confirmingForget = true
+        } label: {
+            Text("Glem denne kjøleboksen", tableName: "Settings")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glass)
+        .tint(.red)
+        .controlSize(.large)
+        .padding(.top, 8)
+    }
+}
+
+// MARK: - Alert texts
+
+private extension AlertKind {
+    var title: Text {
+        switch self {
+        case .tooWarm: Text("Varsle hvis det blir for varmt", tableName: "Settings")
+        case .targetReached: Text("Varsle når målet er nådd", tableName: "Settings")
+        case .connectionLost: Text("Varsle hvis forbindelsen brytes", tableName: "Settings")
+        }
+    }
+
+    var detail: Text {
+        switch self {
+        case .tooWarm: Text("Når temperaturen er 3 °C over målet i 10 min", tableName: "Settings")
+        case .targetReached: Text("Fint når du har lagt inn varm mat eller drikke", tableName: "Settings")
+        case .connectionLost: Text("For eksempel hvis 12 V-uttaket slår seg av", tableName: "Settings")
+        }
+    }
+}
+
+// MARK: - Pieces
+
+private struct SectionHeader: View {
+    let title: Text
+
+    var body: some View {
+        title
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 4)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A glass card around rows. The rows draw no background of their own.
+private struct SettingsCard<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    }
+}
+
+/// A title on the left and a value on the right. At large text sizes they stack.
+private struct ValueRow: View {
+    let title: Text
+    let value: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                title
+                Spacer(minLength: 8)
+                Text(value)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                Text(value)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.body)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One quick pick: a name field and a stepper for the temperature.
+///
+/// The name is edited in a draft and kept when the user is done (return, leaving the field,
+/// leaving the screen), so an empty or half-typed name never reaches the main screen.
+private struct PresetRow: View {
+    let preset: Preset
+    /// Goes up whenever the quick picks are reset; the draft then gives way to the new name.
+    let resets: Int
+    let onChange: (Preset) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var draft: String
+    @FocusState private var isEditing: Bool
+
+    init(preset: Preset, resets: Int, onChange: @escaping (Preset) -> Void) {
+        self.preset = preset
+        self.resets = resets
+        self.onChange = onChange
+        _draft = State(initialValue: preset.name)
+    }
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            TextField(text: $draft) {
+                Text("Navn", tableName: "Settings")
+            }
+            .focused($isEditing)
+            .submitLabel(.done)
+            .onSubmit(commit)
+            .onChange(of: draft) { _, new in
+                if new.count > PresetEditing.maxNameLength {
+                    draft = String(new.prefix(PresetEditing.maxNameLength))
+                }
+            }
+            .onChange(of: isEditing) { _, editing in
+                if !editing { commit() }
+            }
+            .accessibilityLabel(Text("Navn på hurtigvalg", tableName: "Settings"))
+            Stepper(value: temperature, in: MainMetrics.temperatureRange) {
+                Text(verbatim: "\(preset.targetC) °C")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
+            .accessibilityLabel(Text("Temperatur for \(preset.name)", tableName: "Settings"))
+            .accessibilityValue(spokenDegrees(preset.targetC))
+        }
+        .font(.body)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 44)
+        // A reset from outside, or a name the store changed, replaces the draft.
+        .onChange(of: preset.name) { _, new in
+            if !isEditing { draft = new }
+        }
+        .onChange(of: resets) {
+            isEditing = false
+            draft = preset.name
+        }
+        .onDisappear(perform: commit)
+    }
+
+    private var temperature: Binding<Int> {
+        Binding(
+            get: { preset.targetC },
+            set: { value in
+                var changed = preset
+                changed.targetC = PresetEditing.temperature(value)
+                onChange(changed)
+            }
+        )
+    }
+
+    private func commit() {
+        let name = PresetEditing.committedName(draft, previous: preset.name)
+        draft = name
+        guard name != preset.name else { return }
+        var changed = preset
+        changed.name = name
+        onChange(changed)
+    }
+}

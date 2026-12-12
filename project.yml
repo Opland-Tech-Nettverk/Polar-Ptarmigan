@@ -14,6 +14,10 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
+    # iOS only: no Mac Catalyst, and no "Designed for iPhone/iPad" destinations on Mac or Apple Vision.
+    SUPPORTS_MACCATALYST: NO
+    SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+    SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
 packages:
   FridgeKit:
     path: FridgeKit
@@ -88,6 +92,8 @@ targets:
         product: FridgeProtocol
       - package: FridgeKit
         product: FridgeBLE
+      - package: FridgeKit
+        product: FridgeAlerts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).tests

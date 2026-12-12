@@ -468,10 +468,49 @@ private final class Harness {
         h.connected()
         #expect(h.central.count(.retrieve(fridgeID)) == 1)
         h.central.setState(.resetting)
-        #expect(h.connection.state == .bluetoothOff)
+        // A restart of Bluetooth is a dropped link, not "Bluetooth off".
+        if case .disconnected = h.connection.state {} else {
+            Issue.record("expected .disconnected, got \(h.connection.state)")
+        }
         h.central.setState(.poweredOn)
         #expect(h.central.count(.retrieve(fridgeID)) == 2)
         #expect(h.central.count(.connect(fridgeID)) == 2)
+    }
+
+    @Test func resettingWhileBluetoothIsOffStaysOff() {
+        let h = Harness()
+        h.connected()
+        h.central.setState(.poweredOff)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .bluetoothOff)
+    }
+
+    @Test func resettingWhilePermissionIsMissingStaysUnauthorized() {
+        let h = Harness()
+        h.connected()
+        h.central.setState(.unauthorized)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .unauthorized)
+    }
+
+    @Test func resettingWhileAlreadyDisconnectedKeepsTheTimeOfTheDrop() {
+        let h = Harness()
+        h.connected()
+        h.central.disconnect()
+        guard case .disconnected(let since) = h.connection.state else {
+            Issue.record("expected .disconnected, got \(h.connection.state)")
+            return
+        }
+        h.clock.advance(by: 20)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .disconnected(since: since))
+    }
+
+    @Test func resettingWithoutASavedBoxIsNotBluetoothOff() {
+        let h = Harness()
+        h.central.setState(.poweredOn)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .idle)
     }
 
     @Test func forgetClearsEverything() {

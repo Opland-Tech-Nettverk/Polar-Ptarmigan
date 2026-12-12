@@ -54,7 +54,8 @@ public enum Alert: Equatable, Sendable {
 /// (every 30 seconds is plenty). `observe(_:at:)` raises the alerts a new status settles.
 /// While the box is disconnected, nothing but the connection-lost alert can be raised, and
 /// a gap of more than `connectionLostAfter` also restarts the too-warm clock, since nothing
-/// is known about what happened in between.
+/// is known about what happened in between. The same goes for a pause (`pause(at:)`,
+/// `resume(at:)`), which is how the app says that Bluetooth is off.
 public struct AlertEngine: Sendable {
     /// Degrees above the target at which the box counts as too warm.
     public static let tooWarmMargin = 3
@@ -86,6 +87,8 @@ public struct AlertEngine: Sendable {
     private var awaitingTarget = false
 
     private var drop: Drop?
+    /// Monitoring is paused (Bluetooth is off or not allowed) since this moment.
+    private var pausedAt: Date?
 
     private struct Drop {
         let at: Date
@@ -162,8 +165,28 @@ public struct AlertEngine: Sendable {
         }
     }
 
+    /// The app cannot see the box at all, because Bluetooth is off or the permission is gone.
+    /// That is not a lost connection: no connection-lost alert follows, and nothing at all is
+    /// raised until `resume(at:)`. Calling it again while paused changes nothing.
+    public mutating func pause(at: Date) {
+        guard pausedAt == nil else { return }
+        pausedAt = at
+    }
+
+    /// Bluetooth is usable again. A pause of more than `connectionLostAfter` restarts the
+    /// too-warm clock, as a long disconnection does, since nothing is known about what
+    /// happened in between.
+    public mutating func resume(at: Date) {
+        guard let pausedAt else { return }
+        self.pausedAt = nil
+        if at.timeIntervalSince(pausedAt) > Self.connectionLostAfter {
+            warmSince = nil
+        }
+    }
+
     /// Time has passed. Returns the alerts that have become due.
     public mutating func tick(at: Date) -> [Alert] {
+        if pausedAt != nil { return [] }
         if var drop {
             guard drop.wasCooling, !drop.raised, at.timeIntervalSince(drop.at) > Self.connectionLostAfter else {
                 return []

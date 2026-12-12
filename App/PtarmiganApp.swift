@@ -3,19 +3,19 @@ import SwiftUI
 
 @main
 struct PtarmiganApp: App {
-    /// The one connection to the box. It is created here, once, at launch, because a
-    /// second central manager with the same restore identifier breaks Bluetooth
-    /// state restoration. Views read it from the environment; never create another.
-    @State private var connection: FridgeConnection
+    /// Everything that must exist exactly once (the connection, the quick picks, the alerts).
+    /// It is created here, once, at launch, and held for the life of the app. Views read the
+    /// connection from the environment; never create another.
+    @State private var services: AppServices
 
     init() {
-        _connection = State(initialValue: FridgeConnection())
+        _services = State(initialValue: AppServices())
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(connection)
+            RootView(services: services)
+                .environment(services.connection)
         }
     }
 }

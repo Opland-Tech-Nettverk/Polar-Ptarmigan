@@ -350,6 +350,37 @@ struct AlertCoordinatorTests {
         #expect(h.center.pending.isEmpty)
     }
 
+    @Test func permissionIsAskedForWhenAlertsAreOnAndNothingWasDecided() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        #expect(await h.coordinator.requestAuthorizationIfWanted())
+        #expect(h.center.promptCount == 1)
+        // Asking again does not prompt again: the answer is known.
+        #expect(await h.coordinator.requestAuthorizationIfWanted())
+        #expect(h.center.promptCount == 1)
+    }
+
+    @Test func permissionIsNotAskedForWhenEveryAlertIsOff() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        h.coordinator.enabled = []
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+    }
+
+    @Test func permissionIsNotAskedForInTheBackgroundOrAfterADenial() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        h.center.isAppActive = false
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+
+        h.center.isAppActive = true
+        h.center.status = .denied
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+    }
+
     @Test func turningBluetoothOffIsNotALostConnection() async {
         let h = Harness()
         h.connect()
@@ -378,6 +409,76 @@ struct AlertCoordinatorTests {
         #expect(h.center.pending.isEmpty)
         await h.advance(600)
         #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func aTooWarmStretchRestartsAfterBluetoothWasOffForMoreThanFiveMinutes() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(300)
+        h.central.setState(.poweredOff)
+        await h.settle()
+        await h.advance(600)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        // The five minutes before the gap do not count: nothing is known about the gap.
+        #expect(h.center.delivered(.tooWarm).isEmpty)
+        await h.advance(540)
+        #expect(h.center.delivered(.tooWarm).isEmpty)
+        await h.advance(90)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func aTooWarmStretchSurvivesBluetoothBeingOffForAShortWhile() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(300)
+        h.central.setState(.poweredOff)
+        await h.settle()
+        await h.advance(120)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(240)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func aTooWarmStretchRestartsAfterPermissionWasRevokedForMoreThanFiveMinutes() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(300)
+        h.central.setState(.unauthorized)
+        await h.settle()
+        await h.advance(600)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        #expect(h.center.delivered(.tooWarm).isEmpty)
+        await h.advance(630)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func aRestartOfBluetoothCountsAsADrop() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.setState(.resetting)
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady()
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
     }
 
     @Test func revokedPermissionIsNotALostConnection() async {
@@ -542,6 +643,18 @@ struct NotifierTests {
         notifier.post(.targetReached(2))
         await notifier.waitUntilIdle()
         #expect(center.delivered.count == 1)
+    }
+
+    @Test func theAuthorizationIsReadFromTheCenterEveryTime() async {
+        let (center, notifier) = make()
+        center.status = .notDetermined
+        #expect(await notifier.authorization() == .notDetermined)
+        center.status = .denied
+        #expect(await notifier.authorization() == .denied)
+        center.status = .allowed
+        #expect(await notifier.authorization() == .allowed)
+        // Asking for the state never shows the prompt.
+        #expect(center.promptCount == 0)
     }
 
     @Test func asksOnlyWhileTheAppIsActive() async {

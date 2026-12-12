@@ -26,9 +26,13 @@ struct ConnectView: View {
             if scenePhase == .active { connection.startScan() }
         }
         .onDisappear { connection.stopScan() }
-        // No scanning while the app is in the background or covered.
+        // No scanning while the app is in the background.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { connection.startScan() } else { connection.stopScan() }
+            switch phase {
+            case .active: connection.startScan()
+            case .background: connection.stopScan()
+            default: break  // .inactive is brief: a system dialog, or on the way to the app switcher
+            }
         }
         .onChange(of: connection.discovered) { old, new in
             smoother.update(from: old, to: new)
