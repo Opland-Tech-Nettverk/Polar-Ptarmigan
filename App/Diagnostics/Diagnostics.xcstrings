@@ -144,6 +144,28 @@
         }
       }
     },
+    "Den delte loggen har hele adressen. Send den bare privat til utvikleren." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den delte loggen har hele adressen. Send den bare privat til utvikleren."
+          }
+        }
+      }
+    },
+    "Den delte loggen viser bare de siste fire sifrene i adressen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den delte loggen viser bare de siste fire sifrene i adressen."
+          }
+        }
+      }
+    },
     "Diagnostikk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -371,6 +393,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Søker etter bokser"
+          }
+        }
+      }
+    },
+    "Ta med full adresse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta med full adresse"
           }
         }
       }

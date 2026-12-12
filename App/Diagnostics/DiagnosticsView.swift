@@ -8,6 +8,8 @@ import SwiftUI
 struct DiagnosticsView: View {
     let connection: FridgeConnection
     @State private var test: ControlTest
+    /// Off by default: the shared log then holds only the last four digits of the address.
+    @State private var includeFullAddress = false
 
     init(connection: FridgeConnection) {
         self.connection = connection
@@ -40,8 +42,8 @@ struct DiagnosticsView: View {
             Text("Tilstand", tableName: "Diagnostics")
                 .font(.headline)
             row("Tilkobling", DiagnosticsLabels.connection(connection.state))
-            row("Boks", connection.savedFridge.map { DiagnosticsFormatter.maskedName($0.name) } ?? "–")
-            row("MAC-adresse", connection.savedFridge.map { DiagnosticsFormatter.maskedMac($0.mac) } ?? "–")
+            row("Boks", connection.savedFridge?.name ?? "–")
+            row("MAC-adresse", connection.savedFridge.map { DiagnosticsFormatter.fullHex($0.mac) } ?? "–")
             row("Protokollversjon", DiagnosticsLabels.protocolVersion(connection.status))
             row("Styring", DiagnosticsLabels.control(connection.control, reason: connection.readOnlyReason))
             row("Appversjon", Self.appVersion)
@@ -182,6 +184,20 @@ struct DiagnosticsView: View {
                 .buttonStyle(.bordered)
             }
 
+            Toggle(isOn: $includeFullAddress) {
+                Text("Ta med full adresse", tableName: "Diagnostics")
+            }
+            .font(.subheadline)
+            Group {
+                if includeFullAddress {
+                    Text("Den delte loggen har hele adressen. Send den bare privat til utvikleren.", tableName: "Diagnostics")
+                } else {
+                    Text("Den delte loggen viser bare de siste fire sifrene i adressen.", tableName: "Diagnostics")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+
             let entries = Array(connection.log.suffix(FridgeConnection.logLimit).reversed())
             if entries.isEmpty {
                 Text("Ingen oppføringer ennå.", tableName: "Diagnostics")
@@ -190,7 +206,7 @@ struct DiagnosticsView: View {
             } else {
                 LazyVStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                        LogRow(entry: entry, mac: connection.savedFridge?.mac, name: connection.savedFridge?.name)
+                        LogRow(entry: entry)
                     }
                 }
             }
@@ -207,7 +223,8 @@ struct DiagnosticsView: View {
             readOnlyReason: connection.readOnlyReason,
             boxName: connection.savedFridge?.name,
             mac: connection.savedFridge?.mac,
-            entries: connection.log
+            entries: connection.log,
+            includeFullAddress: includeFullAddress
         )
     }
 
@@ -223,8 +240,6 @@ struct DiagnosticsView: View {
 
 private struct LogRow: View {
     let entry: LogEntry
-    let mac: MacAddress?
-    let name: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -238,12 +253,12 @@ private struct LogRow: View {
             }
             .font(.caption)
             if !entry.bytes.isEmpty {
-                Text(DiagnosticsFormatter.maskedHex(of: entry))
+                Text(DiagnosticsFormatter.hex(entry.bytes))
                     .font(.caption.monospaced())
                     .textSelection(.enabled)
             }
             if let note = entry.note {
-                Text(DiagnosticsFormatter.scrub(note, mac: mac, name: name))
+                Text(note)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -266,7 +281,7 @@ private struct LogRow: View {
         if !entry.bytes.isEmpty {
             parts.append(String(localized: "\(String(entry.bytes.count)) byte", table: "Diagnostics"))
         }
-        if let note = entry.note { parts.append(DiagnosticsFormatter.scrub(note, mac: mac, name: name)) }
+        if let note = entry.note { parts.append(note) }
         return parts.joined(separator: ", ")
     }
 }

@@ -113,4 +113,39 @@ private func entry(
         #expect(text.contains("Control: unverified"))
         #expect(!text.contains("Last status"))
     }
+
+    @Test func fullAddressToggleKeepsEverythingUnmasked() {
+        let command = FridgeCommand.setMode(.max, legacy: false).frame(mac: syntheticMac()).encode()
+        let entries = [
+            entry(.event, [], note: "connected to \(name)", at: 0),
+            entry(.outgoing, command, at: 1),
+        ]
+        func export(_ full: Bool) -> String {
+            DiagnosticsFormatter.exportText(
+                appVersion: "0.1.0 (1)", state: .connected, status: status(), control: .verified,
+                readOnlyReason: nil, boxName: name, mac: syntheticMac(), entries: entries,
+                includeFullAddress: full, timeZone: utc)
+        }
+
+        let full = export(true)
+        #expect(full.contains("Box: \(name)"))
+        #expect(full.contains("Address: \(fullHex)"))
+        #expect(full.contains("connected to \(name)"))
+        #expect(full.contains(DiagnosticsFormatter.hex(command)))
+        #expect(!full.contains(DiagnosticsFormatter.maskedByte))
+
+        // Off is the same as the default.
+        let masked = export(false)
+        #expect(masked.contains("Box: SZ_SNM…4E5F"))
+        #expect(masked.contains(DiagnosticsFormatter.maskedByte))
+        #expect(!masked.contains(fullHex))
+        #expect(!masked.contains(DiagnosticsFormatter.hex(command)))
+        #expect(masked == DiagnosticsFormatter.exportText(
+            appVersion: "0.1.0 (1)", state: .connected, status: status(), control: .verified,
+            readOnlyReason: nil, boxName: name, mac: syntheticMac(), entries: entries, timeZone: utc))
+    }
+
+    @Test func fullHexShowsAllTwelveDigits() {
+        #expect(DiagnosticsFormatter.fullHex(syntheticMac()) == fullHex)
+    }
 }

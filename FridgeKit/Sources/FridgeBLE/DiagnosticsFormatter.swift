@@ -3,10 +3,11 @@ import FridgeProtocol
 
 /// Text for the diagnostics screen and the exported log.
 ///
-/// Everything here is pure. The box's address and name are masked wherever they
-/// could leave the phone: only the last four hex digits of the address are shown.
-/// Outgoing command frames carry the address (XOR-ed with the command byte), so
-/// the first four address bytes of those frames are masked as well.
+/// Everything here is pure. The exported log masks the box's address and name by
+/// default: only the last four hex digits of the address are shown. Outgoing
+/// command frames carry the address (XOR-ed with the command byte), so the first
+/// four address bytes of those frames are masked as well. The export can include
+/// everything unmasked when the user asks for it.
 public enum DiagnosticsFormatter {
     /// Shown in place of a masked byte.
     public static let maskedByte = "••"
@@ -19,6 +20,11 @@ public enum DiagnosticsFormatter {
     /// The last four hex digits of `mac` (its last two bytes).
     public static func lastFourHex(_ mac: MacAddress) -> String {
         mac.bytes.suffix(2).map(hexPair).joined()
+    }
+
+    /// All twelve hex digits of `mac`.
+    public static func fullHex(_ mac: MacAddress) -> String {
+        mac.bytes.map(hexPair).joined()
     }
 
     /// `…` followed by the last four hex digits, for example `…4E5F`.
@@ -93,8 +99,8 @@ public enum DiagnosticsFormatter {
 
     /// The plain-text log to share: a header, then one line per entry, newest first.
     ///
-    /// Holds no full address and no full name. `entries` is expected oldest first,
-    /// as `FridgeConnection.log` keeps it.
+    /// Unless `includeFullAddress` is set, it holds no full address and no full
+    /// name. `entries` is expected oldest first, as `FridgeConnection.log` keeps it.
     public static func exportText(
         appVersion: String,
         state: ConnectionState,
@@ -104,16 +110,19 @@ public enum DiagnosticsFormatter {
         boxName: String?,
         mac: MacAddress?,
         entries: [LogEntry],
+        includeFullAddress: Bool = false,
         timeZone: TimeZone = .current
     ) -> String {
+        func shownName(_ name: String) -> String { includeFullAddress ? name : maskedName(name) }
+        func shownMac(_ mac: MacAddress) -> String { includeFullAddress ? fullHex(mac) : maskedMac(mac) }
         var lines = [
             "Ptarmigan diagnostics log",
             "App version: \(appVersion)",
             "Protocol version: \(protocolVersion(status))",
             "Connection: \(describe(state))",
             "Control: \(describe(control, readOnlyReason))",
-            "Box: \(boxName.map(maskedName) ?? "none")",
-            "Address: \(mac.map(maskedMac) ?? "none")",
+            "Box: \(boxName.map(shownName) ?? "none")",
+            "Address: \(mac.map(shownMac) ?? "none")",
         ]
         if let status {
             lines.append("Last status: \(describe(status))")
@@ -122,8 +131,10 @@ public enum DiagnosticsFormatter {
         lines.append("")
         for entry in entries.reversed() {
             var line = "\(time(entry.time, timeZone: timeZone))  \(label(entry.direction))"
-            if !entry.bytes.isEmpty { line += "  \(maskedHex(of: entry))" }
-            if let note = entry.note { line += "  (\(scrub(note, mac: mac, name: boxName)))" }
+            if !entry.bytes.isEmpty { line += "  \(includeFullAddress ? hex(entry.bytes) : maskedHex(of: entry))" }
+            if let note = entry.note {
+                line += "  (\(includeFullAddress ? note : scrub(note, mac: mac, name: boxName)))"
+            }
             lines.append(line.trimmingCharacters(in: .whitespaces))
         }
         return lines.joined(separator: "\n") + "\n"
