@@ -1,0 +1,370 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "%lld grader" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld grad"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld grader"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Batterivern" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batterivern"
+          }
+        }
+      }
+    },
+    "Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen."
+          }
+        }
+      }
+    },
+    "Byttet til MAX for å kunne endre temperatur" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Byttet til MAX for å kunne endre temperatur"
+          }
+        }
+      }
+    },
+    "Denne boksen har ingen kanal for styring. Du kan se temperaturen, men ikke endre den." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denne boksen har ingen kanal for styring. Du kan se temperaturen, men ikke endre den."
+          }
+        }
+      }
+    },
+    "Frakoblet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frakoblet"
+          }
+        }
+      }
+    },
+    "Henter status…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henter status…"
+          }
+        }
+      }
+    },
+    "Holder temperaturen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holder temperaturen"
+          }
+        }
+      }
+    },
+    "Høy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Høy"
+          }
+        }
+      }
+    },
+    "Innstillinger" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Innstillinger"
+          }
+        }
+      }
+    },
+    "Innstilt temperatur" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Innstilt temperatur"
+          }
+        }
+      }
+    },
+    "Kjøleboks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboks"
+          }
+        }
+      }
+    },
+    "Kjøler ned" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøler ned"
+          }
+        }
+      }
+    },
+    "Kjøler raskest, bruker mer strøm." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøler raskest, bruker mer strøm."
+          }
+        }
+      }
+    },
+    "Kommandoen ble ikke bekreftet. Prøv igjen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommandoen ble ikke bekreftet. Prøv igjen."
+          }
+        }
+      }
+    },
+    "Lav" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lav"
+          }
+        }
+      }
+    },
+    "Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen."
+          }
+        }
+      }
+    },
+    "Middels" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Middels"
+          }
+        }
+      }
+    },
+    "Modus" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modus"
+          }
+        }
+      }
+    },
+    "Mål" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mål"
+          }
+        }
+      }
+    },
+    "Nå" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nå"
+          }
+        }
+      }
+    },
+    "Nå %@, mål %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nå %@, mål %@"
+          }
+        }
+      }
+    },
+    "Over målet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Over målet"
+          }
+        }
+      }
+    },
+    "Sender…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sender…"
+          }
+        }
+      }
+    },
+    "Senk temperaturen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senk temperaturen"
+          }
+        }
+      }
+    },
+    "Slår av boksen før bilbatteriet blir for lavt." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slår av boksen før bilbatteriet blir for lavt."
+          }
+        }
+      }
+    },
+    "Stillere og bruker mindre strøm." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stillere og bruker mindre strøm."
+          }
+        }
+      }
+    },
+    "Styring er ikke tilgjengelig uten tilkobling." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styring er ikke tilgjengelig uten tilkobling."
+          }
+        }
+      }
+    },
+    "Styring ikke bekreftet ennå" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styring ikke bekreftet ennå"
+          }
+        }
+      }
+    },
+    "Styringstest pågår …" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Styringstest pågår …"
+          }
+        }
+      }
+    },
+    "Venter på temperatur fra boksen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på temperatur fra boksen"
+          }
+        }
+      }
+    },
+    "Øk temperaturen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Øk temperaturen"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

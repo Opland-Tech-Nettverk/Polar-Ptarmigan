@@ -76,6 +76,22 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).widget
         TARGETED_DEVICE_FAMILY: "1"
+  PtarmiganTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: AppTests
+    dependencies:
+      - target: Ptarmigan
+      - package: FridgeKit
+        product: FridgeProtocol
+      - package: FridgeKit
+        product: FridgeBLE
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).tests
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   Ptarmigan:
     build:
@@ -83,3 +99,7 @@ schemes:
         Ptarmigan: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - PtarmiganTests

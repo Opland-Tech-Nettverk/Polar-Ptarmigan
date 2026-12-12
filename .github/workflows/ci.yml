@@ -50,3 +50,13 @@ jobs:
           xcodebuild -scheme Ptarmigan
           -destination 'generic/platform=iOS Simulator'
           CODE_SIGNING_ALLOWED=NO build
+      - name: Test app
+        run: |
+          # The tests do not use Bluetooth, so any iPhone simulator will do: prefer
+          # a named one, then fall back to the first iPhone the runner offers.
+          LIST=$(xcrun simctl list devices available iPhone)
+          pick() { echo "$LIST" | grep -E "$1" | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1; }
+          DEST=$(pick '^ +iPhone 17 \(')
+          [ -n "$DEST" ] || DEST=$(pick '^ +iPhone')
+          test -n "$DEST" || { echo "no iPhone simulator found"; echo "$LIST"; exit 1; }
+          xcodebuild -scheme Ptarmigan -destination "id=$DEST" CODE_SIGNING_ALLOWED=NO test
