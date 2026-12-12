@@ -12,6 +12,7 @@ let package = Package(
     products: [
         .library(name: "FridgeProtocol", targets: ["FridgeProtocol"]),
         .library(name: "FridgeBLE", targets: ["FridgeBLE"]),
+        .library(name: "FridgeAlerts", targets: ["FridgeAlerts"]),
     ],
     targets: [
         .target(name: "FridgeProtocol"),
@@ -25,9 +26,15 @@ let package = Package(
             name: "FridgeBLE",
             dependencies: ["FridgeProtocol"]
         ),
+        // Alert notifications and the coordinator that feeds the alert rules from the
+        // connection. Plain Swift; the part that touches UserNotifications lives in the app.
+        .target(
+            name: "FridgeAlerts",
+            dependencies: ["FridgeBLE", "FridgeProtocol"]
+        ),
         .testTarget(
             name: "FridgeBLETests",
-            dependencies: ["FridgeBLE", "FridgeProtocol"]
+            dependencies: ["FridgeBLE", "FridgeProtocol", "FridgeAlerts"]
         ),
     ]
 )

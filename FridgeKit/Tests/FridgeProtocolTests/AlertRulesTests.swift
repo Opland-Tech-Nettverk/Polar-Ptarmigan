@@ -405,3 +405,42 @@ private func status(current: Int, target: Int) -> FridgeStatus {
         #expect(AlertKind(rawValue: kind.rawValue) == kind)
     }
 }
+
+// MARK: Reset
+
+@Test func resetDropsAPendingConnectionLost() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 6, target: 4), at: at(0))
+    engine.disconnected(at: at(10))
+    #expect(engine.connectionLostDeadline != nil)
+    engine.reset()
+    #expect(engine.connectionLostDeadline == nil)
+    #expect(engine.tick(at: at(minutes(30))).isEmpty)
+}
+
+@Test func resetForgetsWhatWasLearnedAboutTheOldBox() {
+    var engine = AlertEngine()
+    _ = engine.observe(status(current: 6, target: 4), at: at(0))
+    engine.reset()
+    // A drop right after a reset has no cooling status behind it.
+    engine.disconnected(at: at(10))
+    #expect(engine.connectionLostDeadline == nil)
+    engine.reconnected(at: at(20))
+
+    // A change pending for the old box does not carry over.
+    engine.targetChanged(at: at(30))
+    engine.reset()
+    #expect(engine.observe(status(current: 6, target: 2), at: at(40)).isEmpty)
+    #expect(engine.observe(status(current: 2, target: 2), at: at(50)).isEmpty)
+
+    // And too warm starts disarmed again, as at launch.
+    engine.reset()
+    #expect(engine.observe(status(current: 12, target: 6), at: at(60)).isEmpty)
+    #expect(engine.tick(at: at(minutes(60))).isEmpty)
+}
+
+@Test func resetKeepsTheEnabledKinds() {
+    var engine = AlertEngine(enabled: [.targetReached])
+    engine.reset()
+    #expect(engine.enabled == [.targetReached])
+}

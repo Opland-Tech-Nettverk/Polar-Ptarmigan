@@ -29,6 +29,8 @@ targets:
         product: FridgeProtocol
       - package: FridgeKit
         product: FridgeBLE
+      - package: FridgeKit
+        product: FridgeAlerts
       - target: PtarmiganWidget
     entitlements:
       path: Generated/Ptarmigan.entitlements

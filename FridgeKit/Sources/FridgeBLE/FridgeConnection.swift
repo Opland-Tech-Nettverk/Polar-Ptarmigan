@@ -125,6 +125,11 @@ public final class FridgeConnection {
 
     public private(set) var state: ConnectionState = .idle
     public private(set) var status: FridgeStatus?
+    /// When `status` was received, set again on every decoded status even if its values
+    /// are the same as before; `nil` while no status has arrived on the current link
+    /// (cleared when a link comes up and when the box is chosen or forgotten). `status`
+    /// itself is kept when the link drops, so this tells a fresh status from a kept one.
+    public private(set) var statusReceivedAt: Date?
     public private(set) var control: ControlState = .unverified
     public private(set) var readOnlyReason: ReadOnlyReason?
     /// Set by the latest `send` when it changed something else as well; cleared by the next `send`.
@@ -234,6 +239,7 @@ public final class FridgeConnection {
         stopScanning()
         resetLink()
         status = nil
+        statusReceivedAt = nil
         legacyModeCodes = false
         lastSideEffect = nil
         // Control proven for this address stays proven; another address starts over.
@@ -251,6 +257,7 @@ public final class FridgeConnection {
         stopScanning()
         resetLink()
         status = nil
+        statusReceivedAt = nil
         control = .unverified
         readOnlyReason = nil
         lastSideEffect = nil
@@ -558,6 +565,7 @@ public final class FridgeConnection {
         // Whatever status was held from before the link dropped is stale. It stays
         // visible while disconnected, but must not confirm a send on the new link.
         status = nil
+        statusReceivedAt = nil
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()
@@ -613,6 +621,7 @@ public final class FridgeConnection {
                 record(.incoming, frame.encode())
                 guard let parsed = FridgeStatus.parse(frame) else { continue }
                 status = parsed
+                statusReceivedAt = clock.now
                 if parsed.version == .v1, let modeByte = frame.payload.last {
                     legacyModeCodes = modeByte <= 1
                 }

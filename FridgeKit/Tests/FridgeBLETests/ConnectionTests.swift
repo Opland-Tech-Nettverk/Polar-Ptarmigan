@@ -486,6 +486,68 @@ private final class Harness {
         #expect(h.central.count(.connect(fridgeID)) == 1)
     }
 
+    // MARK: Status freshness
+
+    @Test func statusReceivedAtChangesWithEveryStatusEvenAnIdenticalOne() {
+        let h = Harness()
+        h.connected()
+        #expect(h.connection.statusReceivedAt == nil)
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        let first = h.clock.now
+        #expect(h.connection.statusReceivedAt == first)
+
+        h.clock.advance(by: 60)
+        let before = h.connection.status
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        #expect(h.connection.status == before)
+        #expect(h.connection.statusReceivedAt == first.addingTimeInterval(60))
+    }
+
+    @Test func aKeptStatusHasNoReceivedTimeOnTheNewLink() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        let received = h.connection.statusReceivedAt
+        #expect(received != nil)
+
+        // The status stays visible after the link drops, with the time it arrived.
+        h.central.disconnect()
+        #expect(h.connection.status != nil)
+        #expect(h.connection.statusReceivedAt == received)
+
+        // On the new link nothing counts until the box answers again.
+        h.central.becomeReady()
+        #expect(h.connection.status == nil)
+        #expect(h.connection.statusReceivedAt == nil)
+        h.clock.advance(by: 5)
+        h.central.deliver(statusFrame(current: 8, target: 4))
+        #expect(h.connection.statusReceivedAt == h.clock.now)
+    }
+
+    @Test func forgettingClearsTheReceivedTime() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        #expect(h.connection.statusReceivedAt != nil)
+        h.connection.forget()
+        #expect(h.connection.statusReceivedAt == nil)
+    }
+
+    @Test func choosingAnotherBoxClearsTheReceivedTime() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        #expect(h.connection.statusReceivedAt != nil)
+        h.connection.startScan()
+        h.central.advertise(secondName, id: otherID)
+        guard let second = h.connection.discovered.first(where: { $0.id == otherID }) else {
+            Issue.record("the second box was not discovered")
+            return
+        }
+        h.connection.choose(second)
+        #expect(h.connection.statusReceivedAt == nil)
+    }
+
     // MARK: Frames and log
 
     @Test func splitAndJoinedNotifications() {

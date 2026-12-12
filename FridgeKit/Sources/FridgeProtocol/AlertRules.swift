@@ -189,6 +189,13 @@ public struct AlertEngine: Sendable {
         disarmTooWarm()
     }
 
+    /// Forgets everything learned about the box, as at launch, but keeps `enabled`. For
+    /// when the box is forgotten or swapped: nothing about the old one may raise an alert
+    /// for the new one.
+    public mutating func reset() {
+        self = AlertEngine(enabled: enabled)
+    }
+
     /// "Too warm" waits for the box to get down to the target first, so a box that is
     /// still on its way down after a change is not reported.
     private mutating func disarmTooWarm() {
