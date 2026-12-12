@@ -95,6 +95,17 @@ public final class AlertCoordinator {
         self.lastSequence = connection.statusSequence
     }
 
+    /// Asks for notification permission, if the user wants any alert, has not been asked yet
+    /// and the app is in the foreground (otherwise nothing happens). The app calls this when
+    /// the main screen is first shown, so the prompt comes before the first alert is due
+    /// rather than at a moment when the app is already in the background. Returns whether
+    /// alerts can be delivered now.
+    @discardableResult
+    public func requestAuthorizationIfWanted() async -> Bool {
+        guard !enabled.isEmpty else { return false }
+        return await notifier.requestAuthorizationIfNeeded()
+    }
+
     /// Starts watching the connection. Calling it again does nothing.
     public func start() {
         guard !started else { return }
@@ -219,7 +230,7 @@ public final class AlertCoordinator {
         if let lastTarget, lastTarget != status.targetC {
             engine.targetChanged(at: time)
             // The user has just used the app, which is the moment to ask about permission.
-            if !enabled.isEmpty { Task { await notifier.requestAuthorizationIfNeeded() } }
+            Task { await requestAuthorizationIfWanted() }
         }
         lastTarget = status.targetC
         post(engine.observe(status, at: time))

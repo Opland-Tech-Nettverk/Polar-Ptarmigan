@@ -149,3 +149,14 @@ struct AppVersionTests {
         #expect(AppVersion.text(from: nil) == "? (?)")
     }
 }
+
+struct ModelLineTests {
+    @Test func knownVersionHasANumber() {
+        #expect(ModelLine.protocolNumber(.v1) == 1)
+    }
+
+    @Test func unknownVersionHasNone() {
+        #expect(ModelLine.protocolNumber(nil) == nil)
+        #expect(ModelLine.protocolNumber(.other(7)) == nil)
+    }
+}

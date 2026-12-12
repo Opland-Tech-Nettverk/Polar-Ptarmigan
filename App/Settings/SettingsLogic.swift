@@ -67,3 +67,15 @@ enum AppVersion {
         return "\(version) (\(build))"
     }
 }
+
+/// The model line in the box card: "T3-01 · protokoll v1".
+enum ModelLine {
+    /// The number to show after "protokoll v", or `nil` when it is not known: no status yet,
+    /// or a status layout this app has no name for.
+    static func protocolNumber(_ version: ProtocolVersion?) -> Int? {
+        switch version {
+        case .v1: 1
+        case .other, nil: nil
+        }
+    }
+}

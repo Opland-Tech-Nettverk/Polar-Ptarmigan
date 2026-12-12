@@ -64,8 +64,8 @@ public final class ControlTest {
         /// The box did not show the change, even after a retry and a short wait.
         /// The address is probably wrong, but the box may also have refused the change.
         case notConfirmed
-        /// Nothing was written: this firmware's status cannot show the change, so the test
-        /// cannot say anything about control.
+        /// Nothing was written: the status already showed the new mode (or this firmware's status
+        /// cannot show the change), so the test cannot say anything about control.
         case notSent
         /// Status notifications are down, so a change could have gone unseen.
         case inconclusive

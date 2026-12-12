@@ -109,7 +109,7 @@ enum DiagnosticsLabels {
         case .notSent:
             String(
                 localized:
-                    "Testen sendte ingenting: statusen viste allerede den nye modusen, eller denne boksen kan ikke vise modusen i statusen. Prøv igjen.",
+                    "Testen sendte ingenting: statusen viste allerede den nye modusen. Prøv igjen.",
                 table: "Diagnostics")
         case .inconclusive:
             String(

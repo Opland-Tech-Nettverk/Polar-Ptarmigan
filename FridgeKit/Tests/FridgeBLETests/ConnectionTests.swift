@@ -485,6 +485,27 @@ private final class Harness {
         #expect(h.connection.state == .bluetoothOff)
     }
 
+    @Test func resettingWhilePermissionIsMissingStaysUnauthorized() {
+        let h = Harness()
+        h.connected()
+        h.central.setState(.unauthorized)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .unauthorized)
+    }
+
+    @Test func resettingWhileAlreadyDisconnectedKeepsTheTimeOfTheDrop() {
+        let h = Harness()
+        h.connected()
+        h.central.disconnect()
+        guard case .disconnected(let since) = h.connection.state else {
+            Issue.record("expected .disconnected, got \(h.connection.state)")
+            return
+        }
+        h.clock.advance(by: 20)
+        h.central.setState(.resetting)
+        #expect(h.connection.state == .disconnected(since: since))
+    }
+
     @Test func resettingWithoutASavedBoxIsNotBluetoothOff() {
         let h = Harness()
         h.central.setState(.poweredOn)

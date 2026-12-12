@@ -474,13 +474,13 @@
         }
       }
     },
-    "Testen sendte ingenting: statusen viste allerede den nye modusen, eller denne boksen kan ikke vise modusen i statusen. Prøv igjen." : {
+    "Testen sendte ingenting: statusen viste allerede den nye modusen. Prøv igjen." : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Testen sendte ingenting: statusen viste allerede den nye modusen, eller denne boksen kan ikke vise modusen i statusen. Prøv igjen."
+            "value" : "Testen sendte ingenting: statusen viste allerede den nye modusen. Prøv igjen."
           }
         }
       }

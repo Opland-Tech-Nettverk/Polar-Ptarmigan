@@ -468,10 +468,11 @@ private func status(current: Int, target: Int) -> FridgeStatus {
     _ = engine.observe(status(current: 9, target: 6), at: at(0))
     engine.pause(at: at(minutes(1)))
     engine.resume(at: at(minutes(7)))
-    #expect(engine.tick(at: at(minutes(10))).isEmpty)
-    _ = engine.observe(status(current: 9, target: 6), at: at(minutes(7)))
-    #expect(engine.tick(at: at(minutes(16))).isEmpty)
-    #expect(engine.tick(at: at(minutes(17))) == [.tooWarm(currentC: 9, targetC: 6)])
+    // The old stretch would be due by now; it was dropped.
+    #expect(engine.tick(at: at(minutes(11))).isEmpty)
+    _ = engine.observe(status(current: 9, target: 6), at: at(minutes(11)))
+    #expect(engine.tick(at: at(minutes(20))).isEmpty)
+    #expect(engine.tick(at: at(minutes(21))) == [.tooWarm(currentC: 9, targetC: 6)])
 }
 
 @Test func aPauseOfExactlyFiveMinutesKeepsTheStretch() {

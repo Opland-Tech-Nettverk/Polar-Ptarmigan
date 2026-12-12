@@ -21,6 +21,8 @@ struct SettingsView: View {
     @State private var authorization: NotificationAuthorization = .allowed
     @State private var confirmingForget = false
     @State private var taps = TapSequenceDetector()
+    /// Counts resets of the quick picks, so a name being edited gives way to the defaults.
+    @State private var presetResets = 0
 
     static let repositoryURL = URL(string: "https://github.com/Opland-Tech-Nettverk/Polar-Ptarmigan")!
 
@@ -56,10 +58,10 @@ struct SettingsView: View {
         .background { PtBackdrop() }
         .navigationTitle(Text("Innstillinger", tableName: "Settings"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await refreshAuthorization() }
+        .task { await refreshAuthorization(askingIfUndecided: true) }
         // The user may have changed the permission in the system's Settings.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refreshAuthorization() } }
+            if phase == .active { Task { await refreshAuthorization(askingIfUndecided: true) } }
         }
         .confirmationDialog(
             Text("Glem kjøleboksen?", tableName: "Settings"),
@@ -69,7 +71,7 @@ struct SettingsView: View {
             Button(role: .destructive) {
                 connection.forget()
             } label: {
-                Text("Glem kjøleboks", tableName: "Settings")
+                Text("Glem denne kjøleboksen", tableName: "Settings")
             }
             Button(role: .cancel) {} label: {
                 Text("Avbryt", tableName: "Settings")
@@ -159,8 +161,14 @@ struct SettingsView: View {
         )
     }
 
-    private func refreshAuthorization() async {
+    /// Reads what the user has decided about notifications. While nothing is decided, and an
+    /// alert is on, it also asks, so the prompt does not wait for the first alert to be missed.
+    private func refreshAuthorization(askingIfUndecided: Bool = false) async {
         authorization = await notifier.authorization()
+        if askingIfUndecided, authorization == .notDetermined {
+            await alerts.requestAuthorizationIfWanted()
+            authorization = await notifier.authorization()
+        }
     }
 
     private func openNotificationSettings() {
@@ -174,10 +182,12 @@ struct SettingsView: View {
             SectionHeader(title: Text("Hurtigvalg", tableName: "Settings"))
             SettingsCard {
                 ForEach(presets.presets) { preset in
-                    PresetRow(preset: preset) { updated in update(updated) }
+                    PresetRow(preset: preset, resets: presetResets) { updated in update(updated) }
                     Divider()
                 }
                 Button {
+                    // Tells the rows to drop what is being typed first, so it cannot overwrite the defaults.
+                    presetResets += 1
                     presets.resetToDefaults()
                 } label: {
                     Text("Tilbakestill til standard", tableName: "Settings")
@@ -206,7 +216,7 @@ struct SettingsView: View {
             SectionHeader(title: Text("Kjøleboksen", tableName: "Settings"))
             SettingsCard {
                 ValueRow(
-                    title: Text("Boks", tableName: "Settings"),
+                    title: Text("Navn", tableName: "Settings"),
                     value: connection.savedFridge.map { FridgeDisplay.shortName($0.name) } ?? "–"
                 )
                 Divider()
@@ -220,11 +230,17 @@ struct SettingsView: View {
         }
     }
 
+    /// "T3-01 · protokoll v1", or just "T3-01" while the protocol version is not known.
+    private var modelText: String {
+        guard let number = ModelLine.protocolNumber(connection.status?.version) else { return "T3-01" }
+        return String(localized: "T3-01 · protokoll v\(number)", table: "Settings")
+    }
+
     /// The model line. Five quick taps open diagnostics; VoiceOver gets an action for it.
     private var modelRow: some View {
         ValueRow(
             title: Text("Modell", tableName: "Settings"),
-            value: FridgeDisplay.modelName
+            value: modelText
         )
         .contentShape(Rectangle())
         .onTapGesture {
@@ -268,7 +284,7 @@ struct SettingsView: View {
         Button(role: .destructive) {
             confirmingForget = true
         } label: {
-            Text("Glem kjøleboks", tableName: "Settings")
+            Text("Glem denne kjøleboksen", tableName: "Settings")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.glass)
@@ -365,14 +381,17 @@ private struct ValueRow: View {
 /// leaving the screen), so an empty or half-typed name never reaches the main screen.
 private struct PresetRow: View {
     let preset: Preset
+    /// Goes up whenever the quick picks are reset; the draft then gives way to the new name.
+    let resets: Int
     let onChange: (Preset) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft: String
     @FocusState private var isEditing: Bool
 
-    init(preset: Preset, onChange: @escaping (Preset) -> Void) {
+    init(preset: Preset, resets: Int, onChange: @escaping (Preset) -> Void) {
         self.preset = preset
+        self.resets = resets
         self.onChange = onChange
         _draft = State(initialValue: preset.name)
     }
@@ -413,6 +432,10 @@ private struct PresetRow: View {
         // A reset from outside, or a name the store changed, replaces the draft.
         .onChange(of: preset.name) { _, new in
             if !isEditing { draft = new }
+        }
+        .onChange(of: resets) {
+            isEditing = false
+            draft = preset.name
         }
         .onDisappear(perform: commit)
     }

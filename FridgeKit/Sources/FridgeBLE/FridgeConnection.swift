@@ -535,16 +535,16 @@ public final class FridgeConnection {
         case .resetting:
             // The system is restarting Bluetooth, which comes back by itself, usually within
             // seconds. The user has not switched anything off, so this is a dropped link
-            // (with a reconnect to follow) and not "Bluetooth off". If it was already off
-            // or not allowed, it stays so.
-            let wasOff = state == .bluetoothOff || state == .unauthorized
+            // (with a reconnect to follow) and not "Bluetooth off". The state is left alone
+            // if it already says Bluetooth is off or not allowed, or that the link is down
+            // (which keeps the time it dropped).
+            let previous = state
             radioLost()
-            if wasOff {
-                state = .bluetoothOff
-            } else if savedFridge != nil {
-                state = .disconnected(since: clock.now)
-            } else {
-                state = userScan ? .scanning : .idle
+            switch previous {
+            case .bluetoothOff, .unauthorized, .disconnected:
+                break
+            default:
+                state = savedFridge != nil ? .disconnected(since: clock.now) : (userScan ? .scanning : .idle)
             }
         case .unknown:
             break

@@ -7,6 +7,7 @@ struct RootView: View {
     let services: AppServices
 
     @Environment(FridgeConnection.self) private var connection
+    @Environment(\.scenePhase) private var scenePhase
     @State private var path: [Route] = []
 
     init(services: AppServices) {
@@ -28,7 +29,7 @@ struct RootView: View {
                     MainScreen(
                         connection: connection,
                         presets: services.presets,
-                        onOpenSettings: { path.append(.settings) }
+                        onOpenSettings: { if path.isEmpty { path.append(.settings) } }
                     )
                     // The main screen has its own header with the settings button.
                     .toolbar(.hidden, for: .navigationBar)
@@ -53,6 +54,19 @@ struct RootView: View {
         .animation(.default, value: connection.savedFridge == nil)
         // Forgetting the box leaves the settings behind; the next box starts at the main screen.
         .onChange(of: connection.savedFridge == nil) { path = [] }
+        // The first permission prompt comes when the main screen is first shown, not when an
+        // alert is already due and the app is in the background. It is asked at most once:
+        // after an answer, or without any alert switched on, nothing is shown.
+        .task(id: PermissionMoment(hasBox: connection.savedFridge != nil, isActive: scenePhase == .active)) {
+            guard connection.savedFridge != nil, scenePhase == .active else { return }
+            await services.alerts.requestAuthorizationIfWanted()
+        }
         .preferredColorScheme(.dark)
     }
+}
+
+/// What decides when to ask for notification permission: a box is chosen and the app is active.
+private struct PermissionMoment: Hashable {
+    let hasBox: Bool
+    let isActive: Bool
 }

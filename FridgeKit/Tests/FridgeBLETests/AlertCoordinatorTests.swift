@@ -350,6 +350,37 @@ struct AlertCoordinatorTests {
         #expect(h.center.pending.isEmpty)
     }
 
+    @Test func permissionIsAskedForWhenAlertsAreOnAndNothingWasDecided() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        #expect(await h.coordinator.requestAuthorizationIfWanted())
+        #expect(h.center.promptCount == 1)
+        // Asking again does not prompt again: the answer is known.
+        #expect(await h.coordinator.requestAuthorizationIfWanted())
+        #expect(h.center.promptCount == 1)
+    }
+
+    @Test func permissionIsNotAskedForWhenEveryAlertIsOff() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        h.coordinator.enabled = []
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+    }
+
+    @Test func permissionIsNotAskedForInTheBackgroundOrAfterADenial() async {
+        let h = Harness()
+        h.center.status = .notDetermined
+        h.center.isAppActive = false
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+
+        h.center.isAppActive = true
+        h.center.status = .denied
+        #expect(!(await h.coordinator.requestAuthorizationIfWanted()))
+        #expect(h.center.promptCount == 0)
+    }
+
     @Test func turningBluetoothOffIsNotALostConnection() async {
         let h = Harness()
         h.connect()

@@ -23,17 +23,6 @@
         }
       }
     },
-    "Boks" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Boks"
-          }
-        }
-      }
-    },
     "Diagnostikk" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67,13 +56,13 @@
         }
       }
     },
-    "Glem kjøleboks" : {
+    "Glem denne kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glem kjøleboks"
+            "value" : "Glem denne kjøleboksen"
           }
         }
       }
@@ -195,6 +184,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Om appen"
+          }
+        }
+      }
+    },
+    "T3-01 · protokoll v%lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T3-01 · protokoll v%lld"
           }
         }
       }
