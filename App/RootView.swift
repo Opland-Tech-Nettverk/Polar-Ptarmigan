@@ -1,40 +1,21 @@
+import FridgeBLE
 import SwiftUI
 
-/// Placeholder shell. The connect screen and the main screen replace this later.
+/// Shows the connect screen until a box is chosen, then the box.
 struct RootView: View {
-    private let background = Color(red: 0x0B / 255, green: 0x0F / 255, blue: 0x15 / 255)
+    @Environment(FridgeConnection.self) private var connection
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
-            // Soft, cold light behind the card. It sits below the glass, never on it.
-            RadialGradient(
-                colors: [Color(red: 0.35, green: 0.70, blue: 1.0).opacity(0.22), .clear],
-                center: .init(x: 0.5, y: 0.25),
-                startRadius: 0,
-                endRadius: 380
-            )
-            .ignoresSafeArea()
-
-            GlassEffectContainer {
-                VStack(spacing: 8) {
-                    Text("Ptarmigan")
-                        .font(.title.weight(.semibold))
-                    Text("Appen er under bygging.")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 28)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24))
+            PtBackdrop()
+            if connection.savedFridge == nil {
+                ConnectView()
+            } else {
+                // The main screen replaces this once it is wired in.
+                ConnectedPlaceholderView()
             }
-            .padding(24)
         }
+        .animation(.default, value: connection.savedFridge == nil)
         .preferredColorScheme(.dark)
     }
-}
-
-#Preview {
-    RootView()
 }
