@@ -5,11 +5,14 @@ options:
     iOS: "26.0"
   developmentLanguage: nb
   createIntermediateGroups: true
+# DEVELOPMENT_TEAM, PTARMIGAN_BUNDLE_PREFIX and the version numbers live in
+# Config/Base.xcconfig and the optional, git-ignored Config/Local.xcconfig.
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    # Leave blank in the repo. Set your own team in Xcode (Signing & Capabilities).
-    DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
 packages:
   FridgeKit:
@@ -29,30 +32,24 @@ targets:
       path: Generated/Ptarmigan.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.net.opland.ptarmigan
+          - group.$(PTARMIGAN_BUNDLE_PREFIX)
     info:
       path: Generated/Ptarmigan-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
         UILaunchScreen: {}
         UIBackgroundModes:
           - bluetooth-central
         NSBluetoothAlwaysUsageDescription: Ptarmigan bruker Bluetooth for å koble til kjøleboksen og vise og styre temperaturen.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.opland.ptarmigan
+        PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX)
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
   PtarmiganWidget:
     type: app-extension
     platform: iOS
@@ -63,19 +60,18 @@ targets:
       path: Generated/PtarmiganWidget.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.net.opland.ptarmigan
+          - group.$(PTARMIGAN_BUNDLE_PREFIX)
     info:
       path: Generated/PtarmiganWidget-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.opland.ptarmigan.widget
+        PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).widget
         TARGETED_DEVICE_FAMILY: "1"
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
 schemes:
   Ptarmigan:
     build:

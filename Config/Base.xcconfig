@@ -1,0 +1,16 @@
+// Shared build settings, wired in by project.yml (configFiles).
+// Do not put personal values here. Put them in Config/Local.xcconfig,
+// which is ignored by git (see docs/building.md).
+
+// Bundle IDs derive from this prefix: the app uses it as is, the widget adds
+// ".widget", and the App Group is "group." plus the prefix.
+PTARMIGAN_BUNDLE_PREFIX = net.opland.ptarmigan
+
+// Your Apple developer team ID. Empty by default.
+DEVELOPMENT_TEAM =
+
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+// Optional local overrides. Later assignments win, so keep this last.
+#include? "Local.xcconfig"

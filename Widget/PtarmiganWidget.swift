@@ -26,6 +26,7 @@ struct PlaceholderWidgetView: View {
     var body: some View {
         Text("Ptarmigan")
             .font(.headline)
+            .foregroundStyle(.white)
     }
 }
 

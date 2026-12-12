@@ -1,0 +1,28 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "Kommer snart." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommer snart."
+          }
+        }
+      }
+    },
+    "Ptarmigan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
