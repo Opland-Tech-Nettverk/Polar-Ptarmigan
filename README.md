@@ -14,27 +14,32 @@
 
 Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets you set the temperature, cooling mode and battery protection from a calm, native iOS app. It talks to the cooler directly: no cloud, no account, no tracking.
 
-> **Status:** in development. Nothing is released yet, and the features below describe what the first version is planned to do.
+> **Status:** early development (version 0.1.0). The app is not on the App Store or TestFlight, and the licence does not allow redistributing it, so you build it yourself and install it on your own iPhone; see [Install on your own iPhone](#install-on-your-own-iphone). It has been tried on one real T3-01; see [Tested so far](#tested-so-far).
 
-## What it will do
+## What it does
 
-- **See the cooler at a glance.** Current temperature, target temperature and whether the box is cooling down, holding or above target.
-- **Set the temperature** from −22 °C to +10 °C with − / + or one tap on a preset (Drinks 6 °C, Chill 2 °C, Freeze −18 °C; presets are editable).
+- **Find and choose your cooler.** The app scans for coolers that advertise a `SZ_SNM…` name and lists them with their signal strength. Pick yours once.
+- **Keep more than one cooler.** Each saved cooler can have a name of your choice. The app connects to whichever saved cooler is nearby (the one used last if several are), and you can switch by tapping the name on the main screen or add another from the same menu. Settings list the coolers, with rename and forget for each. Alerts, the widget and the Live Activity follow the connected cooler and mention its name when more than one is saved.
+- **Reconnect on its own.** The app reconnects to the saved cooler automatically, also in the background. If the cooler is busy (it accepts only one connection), Bluetooth is off or permission is missing, the app says so instead of waiting forever.
+- **See the cooler at a glance.** A ring shows the current temperature, with the target and a status line: cooling down, above target or holding the temperature.
+- **Set the temperature** from −22 °C to +10 °C with − / + or one tap on a quick pick (Drinks 6 °C, Chill 2 °C and Freeze −18 °C by default; the quick picks are editable in Settings).
 - **Switch cooling mode** between ECO (quieter, uses less power) and MAX (cools fastest).
-- **Choose battery protection** (Low, Medium or High) so the box switches off before the car battery runs too low.
-- **Connect automatically.** Pick your cooler once; the app reconnects on its own, also in the background.
-- **Keep more than one cooler.** Give each a name of your choice. The app connects to whichever one is nearby (the one you used last if several are), you can switch by tapping the name on the main screen, and alerts, the widget and the Live Activity follow the cooler that is connected.
-- **Get useful alerts, not noise:** too warm (3 °C above target for 10 minutes), target reached, and connection lost while the box was cooling. Each can be turned off.
-- **Lock Screen widget and Live Activity** with the current temperature and, when it is trustworthy, an estimate of the time left to reach the target.
-- **Confirm every change.** A command only counts once the cooler reports the new value; otherwise the app retries once and then tells you.
-- **Diagnostics.** A hidden page shows the raw frames with timestamps, so new box versions can be checked safely.
-- **Private by design.** No network access, no analytics and no third-party libraries.
+- **Choose battery protection** (Low, Medium or High) so the cooler switches off before the car battery runs too low.
+- **Confirm every change.** A command only counts once the cooler reports the new value within 5 seconds; otherwise the app retries once and then tells you. If a first command is never confirmed, the controls switch to read-only with an explanation.
+- **Get useful alerts, not noise.** Three local notifications, each of which can be switched off in Settings:
+  - **Too warm:** the cooler has been at least 3 °C above its target for 10 minutes.
+  - **Target reached:** the cooler reached the temperature you just asked for.
+  - **Lost contact:** the cooler was cooling when the connection dropped and has been out of reach for more than 5 minutes.
+- **Widget.** A home screen widget (small) and Lock Screen widgets (circular, rectangular and inline) show the last known temperature and target. The home screen and rectangular widgets also say how old the reading is.
+- **Live Activity while it cools down.** When you change the temperature or mode in the app and the cooler is more than 1 °C above the target, a Live Activity follows the cool-down on the Lock Screen and in the Dynamic Island. It shows an estimate of the time left once the fall is steady enough to estimate (at least three readings over four minutes). It ends when the target is reached, after 8 hours, or when the cooler has been out of reach for more than 5 minutes. It can be switched off in Settings.
+- **Hidden diagnostics.** See [Diagnostics](#diagnostics).
+- **Private by design.** No network access, no analytics and no third-party libraries. See [Privacy](#privacy).
 
-The interface is written in Norwegian Bokmål first, using a String Catalog so more languages can follow.
+The interface is available in Norwegian Bokmål and English. The app follows the system language, and other languages fall back to English. Text lives in String Catalogs, so more languages can be added.
 
 ## Design mock-ups
 
-These are design mock-ups, not screenshots of the running app. They will be replaced with real screenshots once the app runs on a device.
+These are design mock-ups, not screenshots of the running app. They will be replaced with real screenshots.
 
 <table>
   <tr>
@@ -55,24 +60,62 @@ These are design mock-ups, not screenshots of the running app. They will be repl
 
 | Cooler | Support |
 |---|---|
-| T3-01, 20 L compressor cooler advertising as `SZ_SNM…` (protocol version 1, 13-byte status frame) | **Primary target.** Will be fully supported in the first version. |
-| Other coolers in the same `SZ_SNM` family (other protocol versions) | **Experimental.** The app will recognise the protocol version, show what it can read and mark the box as experimental. |
+| T3-01, 20 L compressor cooler advertising as `SZ_SNM…` (protocol version 1, 13-byte status frame) | **Supported.** The only model the app has been tried on. |
+| Other coolers in the same `SZ_SNM` family (other protocol versions) | **Experimental.** The app recognises that the protocol version differs and reads the temperatures, but not mode or battery protection. Control of such a box is untested. |
 | Coolers with other Bluetooth protocols | Not supported. |
 
-What the T3-01 cannot do, and so neither will the app:
+Known limitations:
 
-- **No remote power on or off.** Protocol version 1 has no power command; the box is switched on and off on the box itself.
-- **No firmware updates.** The app will never update or touch the cooler's firmware.
+- **No remote power on or off.** Protocol version 1 has no power command; the T3-01 is switched on and off on the box itself.
+- **No firmware updates.** The app never updates or touches the cooler's firmware.
 - **One connection at a time.** The cooler accepts a single Bluetooth connection, so other apps connected to it must be closed first.
+- **Whole degrees only.** The cooler reports and accepts whole degrees.
+- **The time estimate is a rough guide.** It is a straight-line estimate, and a real cooler slows down as it nears the target.
+- **Live Activities start only while the app is open.** This is an iOS rule: a cool-down that begins while the app is closed is not followed.
+
+## Install on your own iPhone
+
+Nothing is distributed as a ready-made app. You build it from source (see [Building from source](#building-from-source)) with your own Apple developer team and run it from Xcode on your iPhone. You need:
+
+- A Mac with **Xcode 26** and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+- An iPhone on **iOS 26** or later with Developer Mode switched on. Bluetooth does not work in the Simulator.
+- An Apple developer team that Xcode can sign with. The app and its widget share an App Group, so the team must be able to register one; [docs/building.md](docs/building.md) explains how to use your own bundle ID prefix.
+
+On first launch the app asks for Bluetooth permission (needed to talk to the cooler) and for permission to send the alerts. Stand near the cooler with its power on, close any other app connected to it, and pick it from the list.
+
+## Diagnostics
+
+Diagnostics is a hidden page for checking that a cooler works with the app and for sending a useful report when it does not. Open Settings and tap the model line (for example "T3-01 · protocol v1") five times quickly. VoiceOver users get a "Diagnostics" action on the same line.
+
+The page shows:
+
+- **State:** connection, the cooler in use, protocol version, whether control is confirmed, and the app version.
+- **Test control:** the cooler's address is derived from its advertised name, and commands only work if that derivation is right. The test switches to the opposite cooling mode, waits for the cooler to report it, and switches back. If the cooler follows, control is confirmed. The test only ever sends the cooling-mode command (`05`).
+- **Log:** the most recent frames in both directions, with times and hex bytes, plus connection events.
+- **Share log:** exports the log as plain text. The page itself shows everything, including the full address; only the shared log is masked. By default the shared log keeps only the last four hex digits of the cooler's address, and in outgoing command frames it hides the first four address bytes and the checksum. The "Include Full Address" switch on the page lifts the masking; use it only for a private report.
 
 ## Safety
 
-The cooler's Bluetooth module also exposes a vendor service for firmware updates. Writing the wrong bytes there could damage the box, so Polar Ptarmigan is built with hard limits:
+The cooler's Bluetooth module also exposes a vendor service for firmware updates (the "SampleAppDemo" service; its UUID starts with `53616D70`, which spells "Samp…" in ASCII). The app never writes to it. Writing the wrong bytes there could damage the box, so Polar Ptarmigan is built with hard limits:
 
 - It only ever writes to the single command characteristic of the cooler service.
-- It only ever sends three commands: **set temperature** (`03`), **battery protection** (`04`) and **cooling mode** (`05`). Every other command byte is refused before it reaches Bluetooth.
-- It never reads from or writes to the module's firmware service.
-- Control stays off until a first command has been confirmed by a status change. If the cooler does not respond as expected, the app stays read-only.
+- It only ever sends three commands: **set temperature** (`03`), **battery protection** (`04`) and **cooling mode** (`05`). The command type has no case for anything else, and the Bluetooth layer accepts commands, never raw bytes.
+- It never reads from or writes to the module's firmware service; services with that prefix are refused.
+- Temperatures are clamped to −22 … +10 °C before they are encoded.
+- If a first command is never confirmed by a status change, the app stays read-only instead of retrying forever.
+
+## Privacy
+
+- The app has no network code. It makes no requests, has no account and no analytics, and uses no third-party libraries.
+- What it stores stays on your iPhone, in the app's storage and in the App Group shared with its widget: the saved coolers (their names and addresses), your quick picks, settings and the last reading for the widget.
+- A diagnostics log leaves the app only when you tap Share log, and it masks the cooler's address unless you choose otherwise.
+- Bluetooth is used only to talk to the cooler. The app looks for names starting with `SZ_SNM` and ignores other devices.
+- The "GitHub" link in Settings opens this repository in Safari, and only when you tap it.
+
+## Tested so far
+
+- **Automated:** the protocol code, alert rules, cool-down estimator, Bluetooth connection logic (against a fake Bluetooth central), main screen logic, quick picks, settings and the Live Activity rules have unit tests. See [Testing](#testing).
+- **On a real cooler:** on one T3-01, temperature, ECO/MAX, battery protection, notifications, the home screen and Lock Screen widgets and the Live Activity have been confirmed to work (2026-12-13). This also confirmed that the address taken from the advertised name is right. The only thing not yet exercised on a real cooler is exporting the diagnostics log.
 
 ## How the protocol works
 
@@ -110,11 +153,12 @@ A version 1 status frame is 13 bytes long. Counting from the `68` as byte 0:
 | Byte | Meaning |
 |---|---|
 | 2 | Message type: `01` = reply to a read, `02` = notification |
-| 4 | Current temperature, signed byte, °C |
+| 3 | Battery step reported by the cooler |
+| 4 | Current temperature, signed byte |
 | 6 | Battery protection: `0` = low, `1` = medium, `2` = high |
-| 7 | Target temperature, signed byte, °C |
-| 9 | Unit: `0` = °C |
-| 10 | Cooling mode: `3` = MAX, `4` = ECO |
+| 7 | Target temperature, signed byte |
+| 9 | Unit: `0` = °C, `1` = °F (the app converts to °C) |
+| 10 | Cooling mode: `3` = MAX, `4` = ECO (older firmware: `0` = MAX, `1` = ECO) |
 
 Example (synthetic): `68 09 01 00 01 00 01 02 00 00 04 7A 16` reads as current 1 °C, target 2 °C, battery protection medium, °C, ECO.
 
@@ -132,9 +176,11 @@ A command frame carries the command byte, its value bytes, and then the cooler's
 |---|---|---|
 | `03` | `TT 00 00` | Set target temperature `TT` (signed byte, °C; the two `00` bytes are the unused second zone and the unit, °C) |
 | `04` | `00` / `01` / `02` | Battery protection low / medium / high |
-| `05` | `03` / `04` | Cooling mode MAX / ECO |
+| `05` | `03` / `04` | Cooling mode MAX / ECO (older firmware: `00` / `01`, i.e. `05 00` and `05 01`) |
 
-The device address is taken from the advertised name: the 12 hex digits after `SZ_SNM`. iOS does not reveal Bluetooth addresses, so this is the working assumption until it is confirmed on hardware; the app's diagnostics will check it with a first, harmless mode command.
+On older firmware, which the cooler reveals through the `00` / `01` mode values in its status, the app first sends `05 00` (switch to MAX) before a temperature change while the cooler is in ECO.
+
+The device address is taken from the advertised name: the 12 hex digits after `SZ_SNM`. iOS does not reveal Bluetooth addresses, so the app relies on this. It held on the one T3-01 tried so far, and the diagnostics page can check it on yours with a harmless mode command.
 
 **Worked example.** For `SZ_SNM0A1B2C3D4E5F` the address is `0A 1B 2C 3D 4E 5F`. Setting the mode to MAX (`05 03`) XORs each address byte with `05`, giving `0F 1E 29 38 4B 5A`. The payload is 8 bytes, and the checksum is `68 + 08 + 05 + 03 + 0F + 1E + 29 + 38 + 4B + 5A = 0x1AB`, so `AB`:
 
@@ -144,34 +190,46 @@ The device address is taken from the advertised name: the 12 hex digits after `S
 
 ## Building from source
 
-You need a Mac with **Xcode 26** and an iPhone on **iOS 26** or later (Bluetooth does not work in the Simulator).
+You need a Mac with **Xcode 26**, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and an iPhone on **iOS 26** or later.
 
 1. Clone the repository.
-2. Put your development team in `Config/Local.xcconfig` (git ignores it).
-3. Generate the Xcode project from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`, then `xcodegen generate`.
+2. Create `Config/Local.xcconfig` (git ignores it) with your own team ID and, if the default is taken, your own bundle ID prefix:
+
+   ```
+   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+   PTARMIGAN_BUNDLE_PREFIX = com.example.ptarmigan
+   ```
+
+3. Generate the Xcode project from `project.yml`: `brew install xcodegen`, then `xcodegen generate`.
 4. Open `Ptarmigan.xcodeproj` and run the `Ptarmigan` scheme on your iPhone.
 
-See [docs/building.md](docs/building.md) for the details, including how to use your own bundle ID prefix.
+See [docs/building.md](docs/building.md) for the details. The repository holds no team ID; the default bundle ID prefix can be overridden in `Config/Local.xcconfig`.
 
-The protocol and Bluetooth code lives in the Swift package `FridgeKit`. Its tests run on macOS or Linux:
+## Testing
+
+The protocol, alert and Bluetooth logic lives in the Swift package `FridgeKit`, with its own tests:
 
 ```sh
 cd FridgeKit
 swift test
 ```
 
+The protocol tests also run on Linux (`swift test --filter FridgeProtocolTests`); the Bluetooth tests need macOS. The app's own tests run with `xcodebuild test` on the `Ptarmigan` scheme against an iPhone simulator, without Bluetooth.
+
+CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the package on macOS, plus an iOS build and the app tests, on every pull request.
+
 ## Roadmap
 
-- [x] Frame codec and reassembly
-- [x] Status parsing and protocol versions
-- [x] Commands and device address
-- [ ] Bluetooth connection, automatic reconnect and confirmed commands
-- [ ] App shell and the "find your cooler" screen *(in progress)*
-- [ ] Main screen
-- [ ] Alerts and settings
-- [ ] Diagnostics and the on-device control check
-- [ ] Lock Screen widget and Live Activity
-- [ ] Final polish, documentation and a test drive with a real cooler
+- [x] Frame codec, status parsing and commands
+- [x] Bluetooth connection, automatic reconnect and confirmed commands
+- [x] Connect screen and main screen
+- [x] Alerts and settings
+- [x] Diagnostics and the on-device control test
+- [x] Widget and Live Activity
+- [x] English translation
+- [ ] Exercise the diagnostics log export on a real cooler
+- [ ] Support for several coolers in one app, planned for 1.0
+- [ ] Real screenshots in this README
 
 ## Brand
 
@@ -189,6 +247,8 @@ The logo, a rock ptarmigan in winter plumage with a thin black eye line and a sm
 
 Polar Ptarmigan is **source available, not open source**. It is published under the [PolyForm Strict License 1.0.0](LICENSE).
 
+Required Notice: Copyright 2026 Opland Tech & Nettverk
+
 In plain words:
 
 - You **may** read the code, and build and run the app for your own personal, non-commercial use.
@@ -198,7 +258,7 @@ The [LICENSE](LICENSE) text is what applies; this summary is only a guide.
 
 ## Issues and contributions
 
-Issues are welcome: bug reports, questions and observations from other cooler versions all help. Please leave out your cooler's serial number and Bluetooth name, or replace them with placeholders.
+Issues are welcome: bug reports, questions and observations from other cooler versions all help. Please leave out your cooler's serial number and Bluetooth name, or replace them with placeholders; the diagnostics log masks the address by default for the same reason.
 
 Pull requests are not accepted.
 
