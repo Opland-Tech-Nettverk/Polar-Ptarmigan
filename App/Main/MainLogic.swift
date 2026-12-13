@@ -77,6 +77,10 @@ struct MainState: Equatable {
     var presets: [Preset]
     /// The diagnostics control test is writing to the box; normal sends are refused meanwhile.
     var controlTestRunning = false
+    /// The name of the cooler in use, as the header shows it.
+    var coolerName: String?
+    /// The saved coolers, for the menu behind the name.
+    var coolers: [CoolerChoice] = []
 
     var hasStatus: Bool { current != nil && target != nil }
 

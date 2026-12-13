@@ -7,7 +7,9 @@ import WidgetKit
 struct CoolingLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CoolingAttributes.self) { context in
-            CoolingLockScreenView(state: context.state, isStale: context.isStale)
+            CoolingLockScreenView(
+                state: context.state, coolerName: context.attributes.coolerName, isStale: context.isStale
+            )
                 // The card sits on a dark tint in every appearance, so its text is light in every one.
                 .environment(\.colorScheme, .dark)
                 .padding(16)
@@ -57,8 +59,9 @@ struct CoolingLiveActivity: Widget {
                         HStack {
                             CoolingEstimate(state: state, isStale: context.isStale)
                             Spacer(minLength: 8)
-                            if let mode = state.mode {
-                                Text(verbatim: mode)
+                            if let line = nameAndMode(context.attributes.coolerName, state.mode) {
+                                Text(verbatim: line)
+                                    .lineLimit(1)
                             }
                         }
                         .font(.caption)
@@ -137,10 +140,18 @@ private struct CoolingProgressBar: View {
     }
 }
 
+/// "Bil 1 · MAX": the cooler's name (given while several coolers are saved) and the mode.
+private func nameAndMode(_ name: String?, _ mode: String?) -> String? {
+    let parts = [name, mode].compactMap { $0 }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+}
+
 /// The lock screen card, as in the approved sketch: title and mode, the temperature with
-/// the target and the estimate, and a progress bar.
+/// the target and the estimate, and a progress bar. The cooler's name goes with the mode when
+/// there is one.
 struct CoolingLockScreenView: View {
     let state: CoolingAttributes.ContentState
+    var coolerName: String? = nil
     let isStale: Bool
 
     private var lost: Bool { state.isContactLost(isStale: isStale) }
@@ -156,10 +167,11 @@ struct CoolingLockScreenView: View {
                         .foregroundStyle(lost ? PtTheme.warning : (state.isDone ? PtTheme.success : PtTheme.accent))
                 }
                 Spacer(minLength: 8)
-                if let mode = state.mode {
-                    Text(verbatim: mode)
+                if let line = nameAndMode(coolerName, state.mode) {
+                    Text(verbatim: line)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
             ViewThatFits(in: .horizontal) {
@@ -211,6 +223,12 @@ private let done = CoolingAttributes.ContentState(currentC: 2, targetC: 2, start
     cooling
     noEstimate
     done
+}
+
+#Preview("Lock screen, named", as: .content, using: CoolingAttributes(startedAt: .now, coolerName: "Cooler Two")) {
+    CoolingLiveActivity()
+} contentStates: {
+    cooling
 }
 
 #Preview("Expanded", as: .dynamicIsland(.expanded), using: previewAttributes) {

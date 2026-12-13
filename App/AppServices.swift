@@ -26,7 +26,11 @@ final class AppServices {
     init() {
         let connection = FridgeConnection()
         let center = SystemNotificationCenter()
-        let notifier = Notifier(center: center, text: AlertCopy.text)
+        // An alert names the cooler it is about while more than one is saved.
+        let notifier = Notifier(
+            center: center,
+            text: { alert in AlertCopy.text(for: alert, cooler: CoolerNaming.mentionedName(in: connection)) }
+        )
         let alerts = AlertCoordinator(connection: connection, notifier: notifier)
         self.connection = connection
         self.presets = PresetStore()

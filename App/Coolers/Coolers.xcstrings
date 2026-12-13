@@ -1,0 +1,132 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "En annen kjøleboks har allerede dette navnet." : {
+      "comment" : "Note under the name field when another saved cooler already has the name typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another cooler already has this name."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En annen kjøleboks har allerede dette navnet."
+          }
+        }
+      }
+    },
+    "Gi kjøleboksen et navn" : {
+      "comment" : "Title of the question asked right after a cooler is added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name Your Cooler"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gi kjøleboksen et navn"
+          }
+        }
+      }
+    },
+    "Hopp over" : {
+      "comment" : "Button that closes the naming question without a name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skip"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hopp over"
+          }
+        }
+      }
+    },
+    "Kjøleboks" : {
+      "comment" : "The name of a saved cooler that has no name of the user's choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboks"
+          }
+        }
+      }
+    },
+    "Lagre" : {
+      "comment" : "Button that saves the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagre"
+          }
+        }
+      }
+    },
+    "Navn" : {
+      "comment" : "Placeholder of the text field for the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navn"
+          }
+        }
+      }
+    },
+    "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Du kan endre det senere i Innstillinger." : {
+      "comment" : "Message of the naming question.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name is shown on the main screen, in alerts and on the Lock Screen. You can change it later in Settings."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Du kan endre det senere i Innstillinger."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

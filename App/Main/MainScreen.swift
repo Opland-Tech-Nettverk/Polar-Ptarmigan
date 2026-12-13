@@ -11,6 +11,9 @@ struct MainActions {
     var setProtection: (BatteryProtection) -> Void = { _ in }
     var openSettings: () -> Void = {}
     var openSystemSettings: () -> Void = {}
+    /// Use the saved cooler with this address key.
+    var switchCooler: (String) -> Void = { _ in }
+    var addCooler: () -> Void = {}
 }
 
 /// The main screen: temperature, target, quick picks, mode and battery protection.
@@ -19,6 +22,7 @@ struct MainScreen: View {
     let presets: PresetStore
     let liveActivity: LiveActivityController?
     let onOpenSettings: () -> Void
+    let onAddCooler: () -> Void
 
     @Environment(\.openURL) private var openURL
     @State private var sender = CommandSender()
@@ -27,12 +31,14 @@ struct MainScreen: View {
         connection: FridgeConnection,
         presets: PresetStore,
         liveActivity: LiveActivityController? = nil,
-        onOpenSettings: @escaping () -> Void = {}
+        onOpenSettings: @escaping () -> Void = {},
+        onAddCooler: @escaping () -> Void = {}
     ) {
         self.connection = connection
         self.presets = presets
         self.liveActivity = liveActivity
         self.onOpenSettings = onOpenSettings
+        self.onAddCooler = onAddCooler
     }
 
     var body: some View {
@@ -46,6 +52,8 @@ struct MainScreen: View {
                 try? await Task.sleep(for: .seconds(6))
                 sender.dismissNotice(token: token)
             }
+            // What was asked for belongs to the cooler that was in use.
+            .onChange(of: connection.savedFridge?.key) { sender.coolerChanged() }
             .onChange(of: connection.state) { old, new in
                 // Tell VoiceOver when the link runs into a problem; the card is easy to miss.
                 guard LinkBadge(old) != LinkBadge(new) else { return }
@@ -93,7 +101,11 @@ struct MainScreen: View {
             isSending: sender.isSending,
             notice: sender.notice,
             presets: presets.presets,
-            controlTestRunning: connection.isControlTestRunning
+            controlTestRunning: connection.isControlTestRunning,
+            coolerName: connection.savedFridge.map {
+                CoolerNaming.displayName(of: $0, among: connection.savedFridges)
+            },
+            coolers: CoolerChoice.list(of: connection.savedFridges, current: connection.savedFridge)
         )
     }
 
@@ -105,7 +117,13 @@ struct MainScreen: View {
             openSettings: onOpenSettings,
             openSystemSettings: {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
+            },
+            switchCooler: { key in
+                if let cooler = connection.savedFridges.first(where: { $0.key == key }) {
+                    connection.switchTo(cooler)
+                }
+            },
+            addCooler: onAddCooler
         )
     }
 }
@@ -166,12 +184,52 @@ struct MainContent: View {
 
     private var title: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(mainText("Kjøleboks"))
-                .font(.system(.title, design: .rounded, weight: .bold))
+            coolerMenu
             Text(verbatim: "T3-01")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// The cooler's name. A tap opens the saved coolers, with a way to add one.
+    private var coolerMenu: some View {
+        Menu {
+            ForEach(state.coolers) { cooler in
+                Button {
+                    actions.switchCooler(cooler.id)
+                } label: {
+                    if cooler.isCurrent {
+                        Label { Text(verbatim: cooler.name) } icon: { Image(systemName: "checkmark") }
+                    } else {
+                        Text(verbatim: cooler.name)
+                    }
+                }
+            }
+            Divider()
+            Button(action: actions.addCooler) {
+                Label { Text(mainText("Legg til kjøleboks")) } icon: { Image(systemName: "plus") }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                coolerNameText
+                    .font(.system(.title, design: .rounded, weight: .bold))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.primary)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(coolerNameText)
+        .accessibilityHint(Text(mainText("Bytter kjøleboks eller legger til en ny")))
+    }
+
+    private var coolerNameText: Text {
+        if let name = state.coolerName { return Text(verbatim: name) }
+        return Text(mainText("Kjøleboks"))
     }
 
     private var trailing: some View {
@@ -374,13 +432,15 @@ private extension MainState {
         readOnlyReason: ReadOnlyReason? = nil,
         isSending: Bool = false,
         notice: CommandSender.Notice? = nil,
-        controlTestRunning: Bool = false
+        controlTestRunning: Bool = false,
+        coolerName: String? = nil,
+        coolers: [CoolerChoice] = []
     ) -> MainState {
         MainState(
             current: current, target: target, mode: mode, protection: protection,
             link: link, control: control, readOnlyReason: readOnlyReason,
             isSending: isSending, notice: notice, presets: PresetStore.defaultPresets,
-            controlTestRunning: controlTestRunning
+            controlTestRunning: controlTestRunning, coolerName: coolerName, coolers: coolers
         )
     }
 }
@@ -416,6 +476,15 @@ private struct MainPreview: View {
 }
 #Preview("No permission") {
     MainPreview(state: .sample(current: nil, target: nil, mode: nil, protection: nil, link: .unauthorized, control: .unverified))
+}
+private let twoCoolers = [
+    CoolerChoice(id: "0A1B2C3D4E5F", name: "Cooler One", isCurrent: true),
+    CoolerChoice(id: "0F1E2D3C4B5A", name: "Cooler Two", isCurrent: false),
+]
+#Preview("Two coolers") { MainPreview(state: .sample(coolerName: "Cooler One", coolers: twoCoolers)) }
+#Preview("Two coolers, large text") {
+    MainPreview(state: .sample(coolerName: "A Long Name For The Cooler", coolers: twoCoolers))
+        .dynamicTypeSize(.accessibility2)
 }
 #Preview("Control test running") { MainPreview(state: .sample(controlTestRunning: true)) }
 #Preview("Link lost, stale status") { MainPreview(state: .sample(link: .disconnected)) }

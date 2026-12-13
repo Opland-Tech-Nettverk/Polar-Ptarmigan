@@ -19,6 +19,7 @@ Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets yo
 ## What it does
 
 - **Find and choose your cooler.** The app scans for coolers that advertise a `SZ_SNM…` name and lists them with their signal strength. Pick yours once.
+- **Keep more than one cooler.** The app asks for a name when you add a cooler (you can skip it). The app connects to whichever saved cooler is nearby (the one used last if several are), and you can switch by tapping the name on the main screen or add another from the same menu. Settings list the coolers, with rename and forget for each. Alerts, the widget and the Live Activity follow the connected cooler and mention its name when more than one is saved. If one cooler is lost while cooling and the app then connects to another on its own, you still get the lost-contact alert for the first one unless it answers again within 5 minutes.
 - **Reconnect on its own.** The app reconnects to the saved cooler automatically, also in the background. If the cooler is busy (it accepts only one connection), Bluetooth is off or permission is missing, the app says so instead of waiting forever.
 - **See the cooler at a glance.** A ring shows the current temperature, with the target and a status line: cooling down, above target or holding the temperature.
 - **Set the temperature** from −22 °C to +10 °C with − / + or one tap on a quick pick (Drinks 6 °C, Chill 2 °C and Freeze −18 °C by default; the quick picks are editable in Settings).
@@ -88,7 +89,7 @@ Diagnostics is a hidden page for checking that a cooler works with the app and f
 
 The page shows:
 
-- **State:** connection, saved cooler, protocol version, whether control is confirmed, and the app version.
+- **State:** connection, the cooler in use, protocol version, whether control is confirmed, and the app version.
 - **Test control:** the cooler's address is derived from its advertised name, and commands only work if that derivation is right. The test switches to the opposite cooling mode, waits for the cooler to report it, and switches back. If the cooler follows, control is confirmed. The test only ever sends the cooling-mode command (`05`).
 - **Log:** the most recent frames in both directions, with times and hex bytes, plus connection events.
 - **Share log:** exports the log as plain text. The page itself shows everything, including the full address; only the shared log is masked. By default the shared log keeps only the last four hex digits of the cooler's address, and in outgoing command frames it hides the first four address bytes and the checksum. The "Include Full Address" switch on the page lifts the masking; use it only for a private report.
@@ -106,7 +107,7 @@ The cooler's Bluetooth module also exposes a vendor service for firmware updates
 ## Privacy
 
 - The app has no network code. It makes no requests, has no account and no analytics, and uses no third-party libraries.
-- What it stores stays on your iPhone, in the app's storage and in the App Group shared with its widget: the saved cooler (name and address), your quick picks, settings and the last reading for the widget.
+- What it stores stays on your iPhone, in the app's storage and in the App Group shared with its widget: the saved coolers (their names and addresses), your quick picks, settings and the last reading for the widget.
 - A diagnostics log leaves the app only when you tap Share log, and it masks the cooler's address unless you choose otherwise.
 - Bluetooth is used only to talk to the cooler. The app looks for names starting with `SZ_SNM` and ignores other devices.
 - The "GitHub" link in Settings opens this repository in Safari, and only when you tap it.

@@ -38,6 +38,17 @@ struct LocalizationTests {
             == "Ptarmigan bruker Bluetooth for å koble til kjøleboksen og vise og styre temperaturen.")
     }
 
+    @Test func coolerNamesAndTheAlertsThatUseThemAreTranslated() throws {
+        let norwegian = try bundle(for: "nb")
+        let english = try bundle(for: "en")
+        #expect(norwegian.localizedString(forKey: "Kjøleboks", value: nil, table: "Coolers") == "Kjøleboks")
+        #expect(english.localizedString(forKey: "Kjøleboks", value: nil, table: "Coolers") == "Cooler")
+        #expect(english.localizedString(forKey: "Mistet kontakten med %@", value: nil, table: "Alerts")
+            == "Lost contact with %@")
+        #expect(english.localizedString(forKey: "%@ er for varm", value: nil, table: "Alerts") == "%@ is too warm")
+        #expect(english.localizedString(forKey: "Legg til kjøleboks", value: nil, table: "Main") == "Add Cooler")
+    }
+
     @Test func theSameKeyReadsInBothLanguages() throws {
         let norwegian = try bundle(for: "nb")
         let english = try bundle(for: "en")

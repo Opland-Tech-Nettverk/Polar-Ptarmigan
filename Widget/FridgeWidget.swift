@@ -101,6 +101,12 @@ private struct AgeText: View {
     }
 }
 
+/// "Kjøleboks", or the cooler's own name while several coolers are saved.
+private func coolerTitle(_ snapshot: SharedSnapshot) -> Text {
+    if let name = snapshot.name { return Text(verbatim: name) }
+    return Text("Kjøleboks")
+}
+
 private func goalText(_ snapshot: SharedSnapshot) -> String {
     let goal = String(localized: "mål \(TemperatureText.degrees(snapshot.targetC))")
     guard let mode = snapshot.mode else { return goal }
@@ -126,8 +132,9 @@ private struct SmallView: View {
         let stale = entry.isStale
         return VStack(alignment: .leading, spacing: 2) {
             Label {
-                Text("Kjøleboks")
+                coolerTitle(snapshot)
                     .font(.caption.weight(.semibold))
+                    .lineLimit(1)
             } icon: {
                 Image(systemName: "snowflake")
                     .foregroundStyle(PtTheme.accent)
@@ -194,7 +201,7 @@ private struct CircularView: View {
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .opacity(entry.isStale ? 0.5 : 1)
-            .accessibilityLabel(Text("Kjøleboks"))
+            .accessibilityLabel(coolerTitle(snapshot))
             .accessibilityValue(Text(verbatim: "\(TemperatureText.degrees(snapshot.currentC)), \(goalText(snapshot))"))
         } else {
             ZStack {
@@ -213,8 +220,9 @@ private struct RectangularView: View {
         if let snapshot = entry.snapshot, let age = entry.age {
             VStack(alignment: .leading, spacing: 1) {
                 Label {
-                    Text("Kjøleboks")
+                    coolerTitle(snapshot)
                         .font(.headline)
+                        .lineLimit(1)
                 } icon: {
                     Image(systemName: "snowflake")
                 }

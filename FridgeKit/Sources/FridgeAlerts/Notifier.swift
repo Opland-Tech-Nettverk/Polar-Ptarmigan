@@ -63,18 +63,18 @@ public protocol NotificationCenterProviding: AnyObject {
 /// is read again every time, never remembered. Without permission, posting quietly does nothing.
 @MainActor
 public final class Notifier {
-    /// The identifier of the connection-lost notification, shared by the scheduled and the
-    /// immediate one so that one replaces the other.
-    static let connectionLostID = Notifier.identifier(for: .connectionLost)
-
+    /// With several coolers saved, every alert has an identifier of its own per cooler (the
+    /// cooler's key is its second part), so one cooler's notification never replaces or
+    /// withdraws another's. For one cooler, the scheduled and the immediate connection-lost
+    /// notification share an identifier, so that one replaces the other.
     private let center: any NotificationCenterProviding
     private let text: @MainActor (Alert) -> AlertText
     private let now: @MainActor () -> Date
     /// The tail of the chain of queued steps.
     private var tail: Task<Void, Never>?
-    /// A connection-lost notification is out for the current drop: scheduled with the system,
-    /// or already delivered. Only touched by queued steps.
-    private var connectionLostScheduled = false
+    /// The coolers (`""` for none given) that have a connection-lost notification out for the
+    /// current drop: scheduled with the system, or already delivered. Only touched by queued steps.
+    private var connectionLostScheduled: Set<String> = []
     private var permissionRequest: Task<Bool, Never>?
 
     /// - Parameters:
@@ -90,17 +90,24 @@ public final class Notifier {
         self.now = now
     }
 
-    public nonisolated static func identifier(for kind: AlertKind) -> String {
-        "alert.\(kind.rawValue)"
+    /// The identifier of the notification for `kind`, and for the cooler with address key
+    /// `cooler` if one is given.
+    public nonisolated static func identifier(for kind: AlertKind, cooler: String? = nil) -> String {
+        guard let cooler, !cooler.isEmpty else { return "alert.\(kind.rawValue)" }
+        return "alert.\(kind.rawValue).\(cooler)"
     }
 
     /// Delivers `alert` right away. Does nothing without permission. A connection-lost
-    /// alert is skipped while one is scheduled with the system, since that one is the same
-    /// alert and shows up on its own.
-    public func post(_ alert: Alert) {
+    /// alert is skipped while one is scheduled with the system for the same cooler, since that
+    /// one is the same alert and shows up on its own.
+    ///
+    /// The words are made now, with whatever `text` says now (the cooler in use), and not when
+    /// the step gets its turn.
+    public func post(_ alert: Alert, cooler: String? = nil) {
+        let words = text(alert)
         enqueue { [self] in
-            if alert == .connectionLost, connectionLostScheduled { return }
-            await deliver(notification(for: alert, delay: nil))
+            if alert == .connectionLost, connectionLostScheduled.contains(cooler ?? "") { return }
+            await deliver(notification(for: alert, cooler: cooler, words: words, delay: nil))
         }
     }
 
@@ -109,27 +116,35 @@ public final class Notifier {
     /// worked out when the request is actually made, so a step that sat behind an open
     /// permission prompt is not late; if the deadline has passed by then the alert is
     /// delivered right away.
-    public func scheduleConnectionLost(at deadline: Date) {
+    ///
+    /// The words are made now, while the cooler the alert is about is the one in use, so a
+    /// step that waits behind the permission prompt cannot name another cooler.
+    public func scheduleConnectionLost(at deadline: Date, cooler: String? = nil) {
+        let words = text(.connectionLost)
         enqueue { [self] in
             guard await requestAuthorizationIfNeeded() else { return }
             let remaining = deadline.timeIntervalSince(now())
             do {
-                let alert = notification(for: .connectionLost, delay: remaining > 0 ? max(1, remaining) : nil)
+                let alert = notification(
+                    for: .connectionLost, cooler: cooler, words: words, delay: remaining > 0 ? max(1, remaining) : nil
+                )
                 try await center.add(alert)
-                connectionLostScheduled = true
+                connectionLostScheduled.insert(cooler ?? "")
             } catch {
-                connectionLostScheduled = false
+                connectionLostScheduled.remove(cooler ?? "")
             }
         }
     }
 
     /// Withdraws a connection-lost alert, both one that has not been delivered yet (also
-    /// one whose scheduling has not finished) and one that already was.
-    public func cancelConnectionLost() {
+    /// one whose scheduling has not finished) and one that already was. With a cooler given,
+    /// only that cooler's alert.
+    public func cancelConnectionLost(cooler: String? = nil) {
         enqueue { [self] in
-            connectionLostScheduled = false
-            center.removePending(identifiers: [Self.connectionLostID])
-            center.removeDelivered(identifiers: [Self.connectionLostID])
+            connectionLostScheduled.remove(cooler ?? "")
+            let id = Self.identifier(for: .connectionLost, cooler: cooler)
+            center.removePending(identifiers: [id])
+            center.removeDelivered(identifiers: [id])
         }
     }
 
@@ -177,10 +192,12 @@ public final class Notifier {
         try? await center.add(notification)
     }
 
-    private func notification(for alert: Alert, delay: TimeInterval?) -> LocalNotification {
-        let words = text(alert)
-        return LocalNotification(
-            identifier: Self.identifier(for: alert.kind), title: words.title, body: words.body, delay: delay
+    private func notification(
+        for alert: Alert, cooler: String?, words: AlertText, delay: TimeInterval?
+    ) -> LocalNotification {
+        LocalNotification(
+            identifier: Self.identifier(for: alert.kind, cooler: cooler),
+            title: words.title, body: words.body, delay: delay
         )
     }
 }

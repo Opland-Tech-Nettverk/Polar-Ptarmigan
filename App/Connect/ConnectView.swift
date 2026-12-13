@@ -6,17 +6,32 @@ import UIKit
 /// "Velg kjøleboks": looks for boxes nearby and lets the user pick one.
 ///
 /// Starts a scan when it appears and stops it when it goes away or a box is chosen.
+///
+/// With `isAdding` it is the screen for one more cooler: the coolers that are already saved are
+/// left out of the list, and what the connection to the one in use is doing is not shown.
 struct ConnectView: View {
+    let isAdding: Bool
+    /// Called after the user has chosen a cooler, with its address key.
+    let onChosen: (String) -> Void
+
     @Environment(FridgeConnection.self) private var connection
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var smoother = RSSISmoother()
 
+    init(isAdding: Bool = false, onChosen: @escaping (String) -> Void = { _ in }) {
+        self.isAdding = isAdding
+        self.onChosen = onChosen
+    }
+
     var body: some View {
         ConnectContent(
-            state: connection.state,
+            state: isAdding ? connection.state.asScanning : connection.state,
             fridges: smoothedFridges,
-            onChoose: { connection.choose($0) },
+            onChoose: {
+                connection.choose($0)
+                onChosen(SavedFridge.key(for: $0.mac))
+            },
             onRescan: { connection.startScan() },
             onOpenSettings: {
                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
@@ -36,22 +51,28 @@ struct ConnectView: View {
         }
         .onChange(of: connection.discovered) { old, new in
             smoother.update(from: old, to: new)
-            if new.contains(where: { fridge in !old.contains { $0.id == fridge.id } }) {
+            // Only a cooler that is not saved yet is news.
+            let saved = Set(connection.savedFridges.map(\.mac))
+            let fresh = new.filter { !saved.contains($0.mac) }
+            if fresh.contains(where: { fridge in !old.contains { $0.id == fridge.id } }) {
                 announce(String(localized: "Fant \(FridgeDisplay.modelName)"))
             }
         }
         .onChange(of: connection.state) { old, new in
             guard old != new else { return }
             switch new {
-            case .bluetoothOff, .unauthorized, .busy: announce(new.statusText)
+            case .bluetoothOff, .unauthorized: announce(new.statusText)
+            // While adding, "busy" is about the cooler already in use.
+            case .busy: if !isAdding { announce(new.statusText) }
             default: break
             }
         }
     }
 
-    /// The boxes with their signal averaged over the last readings.
+    /// The boxes that are not saved yet, with their signal averaged over the last readings.
     private var smoothedFridges: [DiscoveredFridge] {
-        connection.discovered.map { fridge in
+        let saved = Set(connection.savedFridges.map(\.mac))
+        return connection.discovered.filter { !saved.contains($0.mac) }.map { fridge in
             DiscoveredFridge(
                 id: fridge.id, name: fridge.name,
                 rssi: smoother.smoothed(for: fridge.id) ?? fridge.rssi, mac: fridge.mac

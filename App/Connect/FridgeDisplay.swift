@@ -82,6 +82,15 @@ struct RSSISmoother {
 }
 
 extension ConnectionState {
+    /// What the connect screen shows while the user adds another cooler: the link to the one in
+    /// use is not its business, only whether Bluetooth can be used to look for more.
+    var asScanning: ConnectionState {
+        switch self {
+        case .bluetoothOff, .unauthorized: self
+        default: .scanning
+        }
+    }
+
     /// One line that says what the connection is doing.
     var statusText: String {
         switch self {

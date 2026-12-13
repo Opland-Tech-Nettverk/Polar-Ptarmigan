@@ -4,7 +4,8 @@ import FridgeProtocol
 import SwiftUI
 import UIKit
 
-/// Settings: alerts, quick picks, the box, and about. Pushed from the gear on the main screen.
+/// Settings: alerts, quick picks, the saved coolers, the one in use, and about. Pushed from the
+/// gear on the main screen.
 ///
 /// Cards are glass; the rows inside them are plain, so there is never glass on glass.
 /// The hidden entry to diagnostics is five quick taps on the model line (see
@@ -16,12 +17,16 @@ struct SettingsView: View {
     let notifier: Notifier
     let liveActivity: LiveActivityController
     let onOpenDiagnostics: () -> Void
+    let onAddCooler: () -> Void
 
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorization: NotificationAuthorization = .allowed
     @State private var activitiesAllowed = true
-    @State private var confirmingForget = false
+    /// The cooler being given a name.
+    @State private var renaming: CoolerChoice?
+    /// The cooler the user is asked to confirm forgetting.
+    @State private var forgetting: CoolerChoice?
     @State private var taps = TapSequenceDetector()
     /// Counts resets of the quick picks, so a name being edited gives way to the defaults.
     @State private var presetResets = 0
@@ -34,7 +39,8 @@ struct SettingsView: View {
         alerts: AlertCoordinator,
         notifier: Notifier,
         liveActivity: LiveActivityController,
-        onOpenDiagnostics: @escaping () -> Void = {}
+        onOpenDiagnostics: @escaping () -> Void = {},
+        onAddCooler: @escaping () -> Void = {}
     ) {
         self.connection = connection
         self.presets = presets
@@ -42,6 +48,7 @@ struct SettingsView: View {
         self.notifier = notifier
         self.liveActivity = liveActivity
         self.onOpenDiagnostics = onOpenDiagnostics
+        self.onAddCooler = onAddCooler
     }
 
     var body: some View {
@@ -51,9 +58,9 @@ struct SettingsView: View {
                     alertsSection
                     liveActivitySection
                     presetsSection
+                    coolersSection
                     boxSection
                     aboutSection
-                    forgetButton
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
@@ -76,23 +83,43 @@ struct SettingsView: View {
         }
         .confirmationDialog(
             Text("Glem kjøleboksen?", tableName: "Settings"),
-            isPresented: $confirmingForget,
-            titleVisibility: .visible
-        ) {
+            isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } }),
+            titleVisibility: .visible,
+            presenting: forgetting
+        ) { cooler in
             Button(role: .destructive) {
-                connection.forget()
+                if let saved = savedCooler(cooler.id) { connection.forget(saved) }
             } label: {
-                Text("Glem denne kjøleboksen", tableName: "Settings")
+                Text("Glem \(cooler.name)", tableName: "Settings")
             }
             Button(role: .cancel) {} label: {
                 Text("Avbryt", tableName: "Settings")
             }
-        } message: {
+        } message: { _ in
             Text(
-                "Appen kobler ikke til boksen igjen før du velger en boks på nytt.",
+                "Appen kobler ikke til denne kjøleboksen igjen før du legger den til på nytt.",
                 tableName: "Settings"
             )
         }
+        .sheet(item: $renaming) { cooler in
+            CoolerNameSheet(
+                title: Text("Gi nytt navn", tableName: "Settings"),
+                message: Text(
+                    "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake.",
+                    tableName: "Settings"
+                ),
+                cancelLabel: Text("Avbryt", tableName: "Settings"),
+                initial: savedCooler(cooler.id)?.nickname ?? "",
+                isTaken: { CoolerNaming.isTaken($0, for: cooler.id, among: connection.savedFridges) },
+                onSave: { name in
+                    if let saved = savedCooler(cooler.id) { connection.rename(saved, to: name) }
+                }
+            )
+        }
+    }
+
+    private func savedCooler(_ key: String) -> SavedFridge? {
+        connection.savedFridges.first { $0.key == key }
     }
 
     // MARK: Alerts
@@ -276,17 +303,84 @@ struct SettingsView: View {
         presets.presets[index] = preset
     }
 
-    // MARK: The box
+    // MARK: The coolers
+
+    private var coolerChoices: [CoolerChoice] {
+        CoolerChoice.list(of: connection.savedFridges, current: connection.savedFridge)
+    }
+
+    private var coolersSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: Text("Kjølebokser", tableName: "Settings"))
+            SettingsCard {
+                ForEach(coolerChoices) { cooler in
+                    coolerRow(cooler)
+                    Divider()
+                }
+                Button(action: onAddCooler) {
+                    Label {
+                        Text("Legg til kjøleboks", tableName: "Settings")
+                    } icon: {
+                        Image(systemName: "plus")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(PtTheme.accent)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .frame(minHeight: 44)
+            }
+        }
+    }
+
+    /// A cooler's name, what it is doing if it is the one in use, and a menu to rename or forget it.
+    private func coolerRow(_ cooler: CoolerChoice) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: cooler.name)
+                    .font(.body)
+                if cooler.isCurrent {
+                    Text(connection.state.statusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 8)
+            Menu {
+                Button {
+                    renaming = cooler
+                } label: {
+                    Label { Text("Gi nytt navn", tableName: "Settings") } icon: { Image(systemName: "pencil") }
+                }
+                Button(role: .destructive) {
+                    forgetting = cooler
+                } label: {
+                    Label { Text("Glem", tableName: "Settings") } icon: { Image(systemName: "trash") }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Valg for \(cooler.name)", tableName: "Settings"))
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .padding(.vertical, 4)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: The box in use
 
     private var boxSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: Text("Kjøleboksen", tableName: "Settings"))
+            SectionHeader(title: boxTitle)
             SettingsCard {
-                ValueRow(
-                    title: Text("Navn", tableName: "Settings"),
-                    value: connection.savedFridge.map { FridgeDisplay.shortName($0.name) } ?? "–"
-                )
-                Divider()
                 modelRow
                 Divider()
                 ValueRow(
@@ -295,6 +389,12 @@ struct SettingsView: View {
                 )
             }
         }
+    }
+
+    /// The name of the cooler in use, over what is known about it.
+    private var boxTitle: Text {
+        guard let cooler = connection.savedFridge else { return Text("Kjøleboksen", tableName: "Settings") }
+        return Text(verbatim: CoolerNaming.displayName(of: cooler, among: connection.savedFridges))
     }
 
     /// "T3-01 · protokoll v1", or just "T3-01" while the protocol version is not known.
@@ -347,20 +447,6 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: Forget
-
-    private var forgetButton: some View {
-        Button(role: .destructive) {
-            confirmingForget = true
-        } label: {
-            Text("Glem denne kjøleboksen", tableName: "Settings")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.glass)
-        .tint(.red)
-        .controlSize(.large)
-        .padding(.top, 8)
-    }
 }
 
 // MARK: - Alert texts

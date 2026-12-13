@@ -1,6 +1,42 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
+    "%@ er for varm" : {
+      "comment" : "Title of the too-warm alert while several coolers are saved; the placeholder is the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is too warm"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ er for varm"
+          }
+        }
+      }
+    },
+    "%@ har nådd målet" : {
+      "comment" : "Title of the target-reached alert while several coolers are saved; the placeholder is the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ has reached its target"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ har nådd målet"
+          }
+        }
+      }
+    },
     "%lld °C, %lld grader over målet de siste 10 minuttene." : {
       "comment" : "Body of the too-warm alert. First the current temperature, then how many degrees it is above the target.",
       "extractionState" : "manual",
@@ -69,6 +105,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kjøleboksen har nådd målet"
+          }
+        }
+      }
+    },
+    "Mistet kontakten med %@" : {
+      "comment" : "Title of the connection-lost alert while several coolers are saved; the placeholder is the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lost contact with %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mistet kontakten med %@"
           }
         }
       }

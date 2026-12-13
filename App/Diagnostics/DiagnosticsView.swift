@@ -47,13 +47,35 @@ struct DiagnosticsView: View {
             Text("Tilstand", tableName: "Diagnostics")
                 .font(.headline)
             row("Tilkobling", DiagnosticsLabels.connection(connection.state))
-            row("Boks", connection.savedFridge?.name ?? "–")
+            coolerRow
             row("MAC-adresse", connection.savedFridge.map { DiagnosticsFormatter.fullHex($0.mac) } ?? "–")
             row("Protokollversjon", DiagnosticsLabels.protocolVersion(connection.status))
             row("Styring", DiagnosticsLabels.control(connection.control, reason: connection.readOnlyReason))
             row("Appversjon", Self.appVersion)
         }
         .modifier(DiagnosticsCard())
+    }
+
+    /// The cooler's own name, with the name it advertises underneath.
+    private var coolerRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("Boks", tableName: "Diagnostics")
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                if let cooler = connection.savedFridge {
+                    Text(verbatim: CoolerNaming.displayName(of: cooler, among: connection.savedFridges))
+                    Text(verbatim: cooler.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text(verbatim: "–")
+                }
+            }
+            .multilineTextAlignment(.trailing)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
     }
 
     private func row(_ title: LocalizedStringKey, _ value: String) -> some View {

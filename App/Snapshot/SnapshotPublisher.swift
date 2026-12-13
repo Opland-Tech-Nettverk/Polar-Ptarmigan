@@ -3,8 +3,20 @@ import Foundation
 import Observation
 import WidgetKit
 
+/// The cooler the widget shows values for, as the snapshot core needs to know it.
+struct SnapshotCooler: Equatable {
+    /// The cooler's address key.
+    var key: String
+    /// The name to show, or `nil` while only one cooler is saved.
+    var name: String?
+}
+
 /// Decides what to do with the shared snapshot each time the connection changes. Plain
 /// values in, an action out, so the rules can be tested without a connection or a widget.
+///
+/// The widget shows the cooler that was connected last. When the cooler in use changes, the
+/// stored values keep belonging to the cooler they were read from, shown as not connected,
+/// until the new one reports; and values of a cooler that is forgotten are cleared.
 struct SnapshotPublisherCore: Equatable {
     enum Action: Equatable {
         case none
@@ -21,28 +33,48 @@ struct SnapshotPublisherCore: Equatable {
         self.stored = stored
     }
 
-    /// `reading` is non-nil only for a status that arrived since the last look.
+    /// `reading` is non-nil only for a status that arrived since the last look. `cooler` is the
+    /// cooler in use and `savedKeys` the address keys of every saved cooler; leave both out
+    /// when there is only the one.
     mutating func update(
         hasBox: Bool,
         connected: Bool,
         reading: StatusReading?,
-        now: Date
+        now: Date,
+        cooler: SnapshotCooler? = nil,
+        savedKeys: Set<String> = []
     ) -> Action {
         guard hasBox else {
             // Forgetting the box leaves nothing for the widget to show.
             defer { stored = nil; lastWrite = nil; lastReload = nil }
             return stored == nil ? .none : .clear
         }
+        if reading == nil, let key = stored?.coolerKey, !savedKeys.isEmpty, !savedKeys.contains(key) {
+            // The values belong to a cooler that is no longer saved.
+            stored = nil
+            lastWrite = nil
+            lastReload = nil
+            return .clear
+        }
         let next: SharedSnapshot
         if let reading {
             next = SharedSnapshot(
                 currentC: reading.currentC, targetC: reading.targetC, mode: reading.mode,
-                updated: now, connected: connected
+                updated: now, connected: connected, coolerKey: cooler?.key, name: cooler?.name
             )
         } else if var kept = stored {
             // No new status: keep the last known values (and when they were read), and
             // only update what the link says.
-            kept.connected = connected
+            if let cooler, let key = kept.coolerKey, key != cooler.key {
+                // Values of the cooler used before: the link that is up is not theirs.
+                kept.connected = false
+            } else {
+                kept.connected = connected
+                if let cooler {
+                    kept.coolerKey = cooler.key
+                    kept.name = cooler.name
+                }
+            }
             next = kept
         } else {
             return .none
@@ -105,6 +137,7 @@ final class SnapshotPublisher {
             _ = connection.statusSequence
             _ = connection.hasFreshStatus
             _ = connection.savedFridge
+            _ = connection.savedFridges
         } onChange: { [weak self] in
             // Runs before the change has landed; look at it on the next turn.
             Task { @MainActor in
@@ -127,7 +160,14 @@ final class SnapshotPublisher {
             hasBox: connection.savedFridge != nil,
             connected: connection.state == .connected,
             reading: reading,
-            now: now()
+            now: now(),
+            cooler: connection.savedFridge.map {
+                SnapshotCooler(
+                    key: $0.key,
+                    name: CoolerNaming.mentionedName(of: $0, among: connection.savedFridges)
+                )
+            },
+            savedKeys: Set(connection.savedFridges.map(\.key))
         )
         apply(action)
     }

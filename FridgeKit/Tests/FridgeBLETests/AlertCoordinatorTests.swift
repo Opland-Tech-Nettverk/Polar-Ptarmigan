@@ -13,7 +13,11 @@ private let fridgeHex = "0A1B2C3D4E5F"
 private let secondName = "SZ_SNM0F1E2D3C4B5A"
 private let fridgeID = UUID(uuidString: "6E0C2A51-3B7D-4F1A-9C2E-0A1B2C3D4E5F")!
 private let otherID = UUID(uuidString: "0F9E8D7C-6B5A-4932-8170-FEDCBA987654")!
-private let lostID = Notifier.identifier(for: .connectionLost)
+private let fridgeKey = fridgeHex
+private let otherKey = "0F1E2D3C4B5A"
+private let lostID = Notifier.identifier(for: .connectionLost, cooler: fridgeKey)
+private let plainLostID = Notifier.identifier(for: .connectionLost)
+private let otherLostID = Notifier.identifier(for: .connectionLost, cooler: otherKey)
 
 private func statusFrame(current: Int, target: Int) -> [UInt8] {
     var bytes: [UInt8] = [
@@ -84,7 +88,8 @@ private final class FakeNotificationCenter: NotificationCenterProviding {
     }
 
     func delivered(_ kind: AlertKind) -> [LocalNotification] {
-        delivered.filter { $0.identifier == Notifier.identifier(for: kind) }
+        let base = Notifier.identifier(for: kind)
+        return delivered.filter { $0.identifier == base || $0.identifier.hasPrefix(base + ".") }
     }
 }
 
@@ -101,24 +106,37 @@ private func words(_ alert: Alert) -> AlertText {
 private final class Harness {
     let central = FakeCentral()
     let clock = ManualClock()
-    let center = FakeNotificationCenter()
-    let suite = "ptarmigan-alert-tests-\(UUID().uuidString)"
+    let center: FakeNotificationCenter
+    let suite: String
     let defaults: UserDefaults
     let connection: FridgeConnection
     let notifier: Notifier
     let coordinator: AlertCoordinator
+    private let ownsSuite: Bool
 
-    init() {
-        defaults = UserDefaults(suiteName: suite)!
-        connection = FridgeConnection(central: central, defaults: defaults, clock: clock)
+    /// - Parameters:
+    ///   - suite: reuse another harness's storage, to simulate a relaunch.
+    ///   - namedAlerts: the title of an alert ends with the nickname of the cooler in use at the
+    ///     moment the notification is made, as the app does.
+    init(suite: String? = nil, namedAlerts: Bool = false, center: FakeNotificationCenter? = nil) {
+        self.center = center ?? FakeNotificationCenter()
+        self.suite = suite ?? "ptarmigan-alert-tests-\(UUID().uuidString)"
+        ownsSuite = suite == nil
+        defaults = UserDefaults(suiteName: self.suite)!
+        let connection = FridgeConnection(central: central, defaults: defaults, clock: clock)
+        self.connection = connection
         let clock = self.clock
-        notifier = Notifier(center: center, text: words, now: { clock.now })
+        let text: @MainActor (Alert) -> AlertText = { alert in
+            guard namedAlerts else { return words(alert) }
+            return AlertText(title: "\(alert.kind) \(connection.savedFridge?.nickname ?? "")", body: "\(alert)")
+        }
+        notifier = Notifier(center: self.center, text: text, now: { clock.now })
         coordinator = AlertCoordinator(connection: connection, notifier: notifier, defaults: defaults, clock: clock)
         coordinator.start()
     }
 
     deinit {
-        UserDefaults.standard.removePersistentDomain(forName: suite)
+        if ownsSuite { UserDefaults.standard.removePersistentDomain(forName: suite) }
     }
 
     /// Powers on, picks the synthetic box and brings the link up. Does not wait.
@@ -206,6 +224,336 @@ struct AlertCoordinatorTests {
         await h.advance(600)
         #expect(h.center.pending.isEmpty)
         #expect(h.center.delivered.isEmpty)
+    }
+
+    /// Saves a second cooler next to the connected one and connects to it, as the user does
+    /// from the connect screen. Returns it.
+    private func addSecondCooler(_ h: Harness) -> SavedFridge? {
+        h.central.known.insert(otherID)
+        h.connection.startScan()
+        h.central.advertise(secondName, id: otherID)
+        guard let found = h.connection.discovered.first(where: { $0.id == otherID }) else {
+            Issue.record("the second cooler was not discovered")
+            return nil
+        }
+        h.connection.choose(found)
+        h.central.becomeReady(otherID)
+        return h.connection.savedFridge
+    }
+
+    @Test func switchingByHandIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+
+        // Back to the first cooler by hand, while the second one was cooling.
+        h.connection.switchTo(h.connection.savedFridges[0])
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func switchingByHandAfterADropWithdrawsTheScheduledNotification() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+
+        guard addSecondCooler(h) != nil else { return }
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func switchingByHandStartsTheAlertEngineOver() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(300)
+
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 9, target: 6), id: otherID)
+        await h.settle()
+        // The five minutes the first cooler was warm do not count for the second one.
+        await h.advance(400)
+        #expect(h.center.delivered(.tooWarm).isEmpty)
+        await h.advance(240)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func theCoolerInUseIsWatchedAfterASwitch() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+
+        // The second cooler was cooling and is lost: that is reported, once.
+        h.central.disconnect(otherID)
+        await h.settle()
+        #expect(h.center.pending[otherLostID]?.delay == 300)
+        #expect(h.center.pending[lostID] == nil)
+        await h.advance(310)
+        h.center.deliverDue()
+        #expect(h.center.delivered(.connectionLost).count == 1)
+    }
+
+    // MARK: Automatic switch after a drop
+
+    /// Two saved coolers, "Cooler One" used last and "Cooler Two" next, in a fresh launch where the
+    /// system knows both and the radio is on. Cooler One is connected and cooling. The first
+    /// harness owns the stored list and has to stay alive.
+    private func launchWithTwo() async -> (owner: Harness, h: Harness)? {
+        let seed = Harness()
+        seed.connect()
+        seed.connection.rename(seed.connection.savedFridges[0], to: "Cooler One")
+        seed.clock.advance(by: 1)
+        guard addSecondCooler(seed) != nil else { return nil }
+        seed.connection.rename(seed.connection.savedFridges[1], to: "Cooler Two")
+        seed.clock.advance(by: 1)
+        seed.connection.switchTo(seed.connection.savedFridges[0])
+        seed.central.becomeReady(fridgeID)
+
+        let h = Harness(suite: seed.suite, namedAlerts: true)
+        h.central.known = [fridgeID, otherID]
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(fridgeID)
+        h.send(current: 6, target: 4)
+        await h.settle()
+        guard h.connection.savedFridge?.nickname == "Cooler One", h.connection.state == .connected else {
+            Issue.record("the launch did not connect to the cooler used last")
+            return nil
+        }
+        return (seed, h)
+    }
+
+    @Test func aCoolerLostWhileCoolingStillAlertsWhenAnotherTakesOver() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+
+        // The other cooler is nearby and takes over on its own.
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.connection.savedFridge?.nickname == "Cooler Two")
+        #expect(!h.connection.lastSwitchWasDeliberate)
+        #expect(h.center.pending[lostID] != nil)
+
+        await h.advance(300)
+        h.center.deliverDue()
+        let alerts = h.center.delivered(.connectionLost)
+        #expect(alerts.count == 1)
+        // The words are for the cooler that was lost, not the one now in use.
+        #expect(alerts.first?.title == "connectionLost Cooler One")
+        withExtendedLifetime(owner) {}
+    }
+
+    /// The first cooler dropped while cooling and the second one took over on its own.
+    private func afterTakeover() async -> (owner: Harness, h: Harness)? {
+        guard let (owner, h) = await launchWithTwo() else { return nil }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        guard h.connection.savedFridge?.nickname == "Cooler Two", h.center.pending[lostID] != nil else {
+            Issue.record("the takeover did not leave the first cooler's alert pending")
+            return nil
+        }
+        return (owner, h)
+    }
+
+    @Test func aBlipOfTheNewCoolerLeavesTheLostCoolersAlertAlone() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        h.send(current: 6, target: 4)  // not on the second cooler's id: nothing known about it
+        h.central.disconnect(otherID)
+        await h.settle()
+        await h.advance(30)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        await h.advance(300)
+        h.center.deliverDue()
+        let alerts = h.center.delivered(.connectionLost)
+        #expect(alerts.map(\.title) == ["connectionLost Cooler One"])
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func bothCoolersAlertEachWithItsOwnNameWhenTheSecondOneIsLostToo() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+        await h.advance(60)
+        h.central.disconnect(otherID)
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+        #expect(h.center.pending[otherLostID]?.delay == 300)
+
+        await h.advance(310)
+        h.center.deliverDue()
+        let titles = h.center.delivered(.connectionLost).map(\.title).sorted()
+        #expect(titles == ["connectionLost Cooler One", "connectionLost Cooler Two"])
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func theSecondCoolersOwnReturnLeavesTheFirstOnesAlert() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+        h.central.disconnect(otherID)
+        await h.settle()
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.center.pending[otherLostID] == nil)
+        #expect(h.center.pending[lostID] != nil)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func aRelaunchKeepsTheLostCoolersAlert() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        // The pending notification is remembered in the stored settings.
+        let stored = h.defaults.dictionary(forKey: AlertCoordinator.lostKey) as? [String: Double]
+        #expect(stored?.keys.contains(fridgeKey) == true)
+
+        // The system starts the app again (state restoration); the second cooler connects.
+        let again = Harness(suite: h.suite, namedAlerts: true, center: h.center)
+        again.central.known = [fridgeID, otherID]
+        again.central.setState(.poweredOn)
+        again.central.becomeReady(otherID)
+        await again.settle()
+        #expect(again.connection.savedFridge?.nickname == "Cooler Two")
+        #expect(again.center.pending[lostID] != nil)
+
+        await again.advance(305)
+        again.center.deliverDue()
+        #expect(again.center.delivered(.connectionLost).map(\.title) == ["connectionLost Cooler One"])
+        withExtendedLifetime((owner, h)) {}
+    }
+
+    @Test func aRelaunchWhereTheLostCoolerIsBackWithdrawsItsAlert() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        let again = Harness(suite: h.suite, namedAlerts: true, center: h.center)
+        again.central.known = [fridgeID]
+        again.central.setState(.poweredOn)
+        again.central.becomeReady(fridgeID)
+        await again.settle()
+        #expect(again.center.pending.isEmpty)
+        let stored = again.defaults.dictionary(forKey: AlertCoordinator.lostKey) as? [String: Double]
+        #expect(stored?.isEmpty == true)
+        withExtendedLifetime((owner, h)) {}
+    }
+
+    @Test func aForgottenCoolersAlertIsWithdrawnAtTheNextLaunch() async {
+        guard let (owner, h) = await afterTakeover() else { return }
+        h.connection.forget(h.connection.savedFridges[0])
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        let stored = h.defaults.dictionary(forKey: AlertCoordinator.lostKey) as? [String: Double]
+        #expect(stored?.isEmpty == true)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func aLostCoolerThatAnswersAgainWithinFiveMinutesGivesNoAlert() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        await h.advance(120)
+        h.central.becomeReady(fridgeID)
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(600)
+        h.center.deliverDue()
+        #expect(h.center.delivered.isEmpty)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func aLostCoolerThatTakesOverAgainGivesNoAlert() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        // The second one drops too, and the first is back before either has been missed for long.
+        h.central.disconnect(otherID)
+        await h.settle()
+        h.central.becomeReady(fridgeID)
+        await h.settle()
+        #expect(h.connection.savedFridge?.nickname == "Cooler One")
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        h.center.deliverDue()
+        #expect(h.center.delivered.isEmpty)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func aSwitchByHandAfterADropGivesNoAlertEvenWhenTheCoolerWasCooling() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        h.connection.switchTo(h.connection.savedFridges[1])
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.connection.lastSwitchWasDeliberate)
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        h.center.deliverDue()
+        #expect(h.center.delivered.isEmpty)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func forgettingTheLostCoolerAfterTheTakeoverWithdrawsItsAlert() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        #expect(h.center.pending[lostID] != nil)
+
+        h.connection.forget(h.connection.savedFridges[0])
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        withExtendedLifetime(owner) {}
+    }
+
+    @Test func aCoolerThatHeldItsTemperatureLeavesNothingBehindWhenAnotherTakesOver() async {
+        guard let (owner, h) = await launchWithTwo() else { return }
+        h.send(current: 4, target: 4)
+        await h.settle()
+        h.central.disconnect(fridgeID)
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(otherID)
+        await h.settle()
+        await h.advance(900)
+        h.center.deliverDue()
+        #expect(h.center.delivered.isEmpty)
+        withExtendedLifetime(owner) {}
     }
 
     @Test func aNewBoxStartsWithoutTheOldBoxsState() async {
@@ -622,7 +970,7 @@ struct NotifierTests {
         notifier.cancelConnectionLost()
         notifier.scheduleConnectionLost(at: later(200))
         await notifier.waitUntilIdle()
-        #expect(center.pending[lostID]?.delay == 200)
+        #expect(center.pending[plainLostID]?.delay == 200)
     }
 
     @Test func aDenialIsNotRemembered() async {
@@ -693,7 +1041,7 @@ struct NotifierTests {
         notifier.scheduleConnectionLost(at: later(300))
         await notifier.waitUntilIdle()
         #expect(center.delivered(.targetReached).count == 1)
-        #expect(center.pending[lostID] != nil)
+        #expect(center.pending[plainLostID] != nil)
         // The immediate alert is the same one the system will deliver, so it is not repeated.
         notifier.post(.connectionLost)
         await notifier.waitUntilIdle()
@@ -719,7 +1067,7 @@ struct NotifierTests {
         clock.skip(by: 100)
         center.answerPrompt(true)
         await notifier.waitUntilIdle()
-        #expect(center.pending[lostID]?.delay == 200)
+        #expect(center.pending[plainLostID]?.delay == 200)
     }
 
     @Test func aDeadlineThatHasPassedIsDeliveredAtOnce() async {
