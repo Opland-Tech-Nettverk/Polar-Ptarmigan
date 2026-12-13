@@ -76,6 +76,24 @@
         }
       }
     },
+    "Bytter kjøleboks eller legger til en ny" : {
+      "comment" : "VoiceOver hint for the cooler's name in the header, which opens a menu.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches cooler or adds a new one"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bytter kjøleboks eller legger til en ny"
+          }
+        }
+      }
+    },
     "Byttet til MAX for å kunne endre temperatur" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -344,6 +362,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lav"
+          }
+        }
+      }
+    },
+    "Legg til kjøleboks" : {
+      "comment" : "Menu item behind the cooler's name on the main screen: opens the screen for adding one more cooler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Cooler"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til kjøleboks"
           }
         }
       }

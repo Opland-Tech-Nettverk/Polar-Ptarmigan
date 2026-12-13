@@ -31,8 +31,11 @@ import Observation
 /// absolute time (the drop plus five minutes). It is withdrawn, delivered or pending, every
 /// time the box is connected again, also after a relaunch.
 ///
-/// Forgetting the box, or choosing another one, starts the engine over and withdraws a
-/// scheduled connection-lost notification: that is not a lost connection. Neither is the
+/// Forgetting the box, choosing another one, or a change of the cooler in use (the user
+/// switches by hand, or another saved cooler answers first) starts the engine over and
+/// withdraws a scheduled connection-lost notification: that is not a lost connection. The
+/// coordinator follows the cooler `FridgeConnection` reports as `savedFridge`, whatever
+/// number of coolers are saved. Neither is the
 /// user turning Bluetooth off or revoking its permission: the engine is paused meanwhile
 /// (nothing is raised), and a pause longer than five minutes restarts the too-warm stretch.
 @MainActor

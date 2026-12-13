@@ -58,6 +58,9 @@ final class CommandSender {
     @ObservationIgnored private var queue: [Kind: FridgeCommand] = [:]
     @ObservationIgnored private var order: [Kind] = []
     @ObservationIgnored private var runner: Task<Void, Never>?
+    /// Counts the times the cooler in use changed, so the late answer for a command that was
+    /// meant for the one before is not shown as this one's.
+    @ObservationIgnored private var epoch = 0
 
     private(set) var inFlight: FridgeCommand?
     private(set) var pendingTarget: Int?
@@ -103,6 +106,17 @@ final class CommandSender {
         if inFlight == nil { clearPending() }
     }
 
+    /// The cooler in use changed. What was asked for was meant for the one before: the waiting
+    /// requests are dropped, what is shown is the new cooler's own, and the answer to the
+    /// command on its way is not reported.
+    func coolerChanged() {
+        epoch += 1
+        queue = [:]
+        order = []
+        clearPending()
+        notice = nil
+    }
+
     /// Returns when everything queued so far has been delivered or dropped.
     func settled() async {
         await runner?.value
@@ -128,9 +142,10 @@ final class CommandSender {
     private func run() async {
         while let command = dequeue() {
             inFlight = command
+            let started = epoch
             let delivery = await send?(command) ?? .failed
             inFlight = nil
-            handle(delivery, for: command)
+            if started == epoch { handle(delivery, for: command) }
         }
         clearPending()
         runner = nil

@@ -1,8 +1,9 @@
 import FridgeBLE
 import SwiftUI
 
-/// Shows the connect screen until a box is chosen, then the main screen with settings
-/// (and, hidden behind them, diagnostics) pushed on top of it.
+/// Shows the connect screen until a cooler is chosen, then the main screen with settings
+/// (and, hidden behind them, diagnostics) or the connect screen for one more cooler pushed on
+/// top of it.
 struct RootView: View {
     let services: AppServices
 
@@ -17,6 +18,8 @@ struct RootView: View {
     enum Route: Hashable {
         case settings
         case diagnostics
+        /// "Legg til kjøleboks": the connect screen again, for another cooler.
+        case addCooler
     }
 
     var body: some View {
@@ -30,7 +33,8 @@ struct RootView: View {
                         connection: connection,
                         presets: services.presets,
                         liveActivity: services.liveActivity,
-                        onOpenSettings: { if path.isEmpty { path.append(.settings) } }
+                        onOpenSettings: { if path.isEmpty { path.append(.settings) } },
+                        onAddCooler: { if path.isEmpty { path.append(.addCooler) } }
                     )
                     // The main screen has its own header with the settings button.
                     .toolbar(.hidden, for: .navigationBar)
@@ -44,10 +48,15 @@ struct RootView: View {
                                 alerts: services.alerts,
                                 notifier: services.notifier,
                                 liveActivity: services.liveActivity,
-                                onOpenDiagnostics: { path.append(.diagnostics) }
+                                onOpenDiagnostics: { path.append(.diagnostics) },
+                                onAddCooler: { path = [.addCooler] }
                             )
                         case .diagnostics:
                             DiagnosticsView(connection: connection)
+                        case .addCooler:
+                            ConnectView(isAdding: true, onChosen: { path = [] })
+                                .background { PtBackdrop() }
+                                .navigationBarTitleDisplayMode(.inline)
                         }
                     }
                 }

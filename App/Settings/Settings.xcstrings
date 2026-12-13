@@ -1,19 +1,20 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
-    "Appen kobler ikke til boksen igjen før du velger en boks på nytt." : {
+    "Appen kobler ikke til denne kjøleboksen igjen før du legger den til på nytt." : {
+      "comment" : "Message in the confirmation for forgetting a cooler.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The app won't reconnect to the cooler until you choose one again."
+            "value" : "The app won't reconnect to this cooler until you add it again."
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appen kobler ikke til boksen igjen før du velger en boks på nytt."
+            "value" : "Appen kobler ikke til denne kjøleboksen igjen før du legger den til på nytt."
           }
         }
       }
@@ -86,19 +87,56 @@
         }
       }
     },
-    "Glem denne kjøleboksen" : {
+    "Gi nytt navn" : {
+      "comment" : "Menu item and alert title for renaming a saved cooler.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Forget This Cooler"
+            "value" : "Rename"
           }
         },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glem denne kjøleboksen"
+            "value" : "Gi nytt navn"
+          }
+        }
+      }
+    },
+    "Glem" : {
+      "comment" : "Menu item that forgets a saved cooler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem"
+          }
+        }
+      }
+    },
+    "Glem %@" : {
+      "comment" : "Button in the confirmation for forgetting a cooler; the placeholder is the cooler's name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glem %@"
           }
         }
       }
@@ -184,6 +222,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kjøleboksen"
+          }
+        }
+      }
+    },
+    "Kjølebokser" : {
+      "comment" : "Header of the list of saved coolers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coolers"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjølebokser"
+          }
+        }
+      }
+    },
+    "Lagre" : {
+      "comment" : "Button that saves the new name of a cooler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagre"
+          }
+        }
+      }
+    },
+    "Legg til kjøleboks" : {
+      "comment" : "Button below the list of saved coolers: opens the screen for adding one more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Cooler"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legg til kjøleboks"
           }
         }
       }
@@ -307,6 +399,24 @@
         }
       }
     },
+    "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake." : {
+      "comment" : "Message in the alert for renaming a cooler.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name is shown on the main screen, in alerts and on the Lock Screen. An empty name restores the default."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake."
+          }
+        }
+      }
+    },
     "Når temperaturen er 3 °C over målet i 10 min" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -422,6 +532,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tilkobling"
+          }
+        }
+      }
+    },
+    "Valg for %@" : {
+      "comment" : "VoiceOver label of the menu button of a saved cooler; the placeholder is its name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options for %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valg for %@"
           }
         }
       }

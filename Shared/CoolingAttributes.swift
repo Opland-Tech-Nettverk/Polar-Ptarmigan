@@ -33,6 +33,8 @@ struct CoolingAttributes: ActivityAttributes, Equatable {
 
     /// When the cool-down began; the app uses it to end the activity after eight hours.
     var startedAt: Date
+    /// The cooler's name, set only while several coolers are saved; one cooler needs no name.
+    var coolerName: String? = nil
 }
 
 enum CoolingProgress {

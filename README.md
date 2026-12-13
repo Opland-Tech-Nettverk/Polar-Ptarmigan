@@ -23,6 +23,7 @@ Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets yo
 - **Switch cooling mode** between ECO (quieter, uses less power) and MAX (cools fastest).
 - **Choose battery protection** (Low, Medium or High) so the box switches off before the car battery runs too low.
 - **Connect automatically.** Pick your cooler once; the app reconnects on its own, also in the background.
+- **Keep more than one cooler.** Give each a name of your choice. The app connects to whichever one is nearby (the one you used last if several are), you can switch by tapping the name on the main screen, and alerts, the widget and the Live Activity follow the cooler that is connected.
 - **Get useful alerts, not noise:** too warm (3 °C above target for 10 minutes), target reached, and connection lost while the box was cooling. Each can be turned off.
 - **Lock Screen widget and Live Activity** with the current temperature and, when it is trustworthy, an estimate of the time left to reach the target.
 - **Confirm every change.** A command only counts once the cooler reports the new value; otherwise the app retries once and then tells you.

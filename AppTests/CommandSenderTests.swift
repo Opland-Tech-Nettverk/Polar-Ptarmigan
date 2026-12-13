@@ -36,6 +36,37 @@ final class GatedSend {
 
 @MainActor
 struct CommandSenderTests {
+    @Test func aCoolerSwitchDropsWhatWaitsAndHidesTheLateAnswer() async {
+        let gate = GatedSend()
+        let sender = gate.makeSender()
+
+        sender.setTarget(3)
+        await gate.settle()
+        sender.setTarget(4)
+        sender.setMode(.max)
+        #expect(sender.pendingTarget == 4)
+
+        sender.coolerChanged()
+        #expect(sender.pendingTarget == nil)
+        #expect(sender.pendingMode == nil)
+
+        // The command that was on its way ends as a failure: it is not this cooler's to show.
+        await gate.finish(.failed)
+        await sender.settled()
+        #expect(gate.sent == [.setTemperature(3)])
+        #expect(sender.notice == nil)
+        #expect(sender.pendingTarget == nil)
+        #expect(!sender.isSending)
+
+        // The next command works as usual.
+        sender.setTarget(2)
+        await gate.settle()
+        await gate.finish()
+        await sender.settled()
+        #expect(gate.sent == [.setTemperature(3), .setTemperature(2)])
+        #expect(sender.notice == nil)
+    }
+
     @Test func targetIsClampedAndSent() async {
         let gate = GatedSend()
         let sender = gate.makeSender()

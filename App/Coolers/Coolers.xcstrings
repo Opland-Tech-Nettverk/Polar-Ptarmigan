@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "Kjøleboks" : {
+      "comment" : "The name of a saved cooler that has no name of the user's choice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøleboks"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

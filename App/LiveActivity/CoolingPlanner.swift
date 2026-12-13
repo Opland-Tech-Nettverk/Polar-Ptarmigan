@@ -39,7 +39,7 @@ enum CoolingLink: Equatable {
 ///   so a short Bluetooth blip does not end it), and at once when Bluetooth is switched off
 ///   or the permission is taken away. A link that comes back in time resumes the updates.
 /// - It also ends when the temperature reaches the target, after eight hours, when the box
-///   is forgotten, or when the user switches Live Activities off.
+///   is forgotten or another cooler takes over, or when the user switches Live Activities off.
 struct CoolingPlanner {
     static let maxDuration: TimeInterval = 8 * 3600
     /// The box must be this many degrees above the target for a cool-down to start.
@@ -99,7 +99,8 @@ struct CoolingPlanner {
         enabled: Bool,
         systemAllows: Bool,
         isForeground: Bool,
-        now: Date
+        now: Date,
+        coolerName: String? = nil
     ) -> CoolingAction? {
         // Already following a cool-down: the change is just a new reading.
         if session != nil { return observe(reading, now: now) }
@@ -113,7 +114,7 @@ struct CoolingPlanner {
             minutesLeft: nil, mode: reading.mode
         )
         session = Session(startedAt: now, shown: content, shownAt: now)
-        return .start(CoolingAttributes(startedAt: now), content)
+        return .start(CoolingAttributes(startedAt: now, coolerName: coolerName), content)
     }
 
     /// A new status arrived. A status can only come over a working link, so it also ends a
@@ -260,7 +261,7 @@ struct CoolingPlanner {
         return .update(session.shown)
     }
 
-    /// The box was forgotten, or the user switched Live Activities off.
+    /// The box was forgotten, another cooler took over, or the user switched Live Activities off.
     mutating func stop() -> CoolingAction? {
         guard let session else { return nil }
         self.session = nil

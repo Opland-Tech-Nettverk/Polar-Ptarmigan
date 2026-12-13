@@ -32,6 +32,8 @@ final class LiveActivityController {
     @ObservationIgnored private let isForeground: @MainActor () -> Bool
     @ObservationIgnored private var planner = CoolingPlanner()
     @ObservationIgnored private var lastSequence: Int
+    /// The cooler the activity follows, by address key. Another cooler ends the activity.
+    @ObservationIgnored private var lastCoolerKey: String?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var ticker: Task<Void, Never>?
 
@@ -48,6 +50,7 @@ final class LiveActivityController {
         self.now = now
         self.isForeground = isForeground
         self.lastSequence = connection.statusSequence
+        self.lastCoolerKey = connection.savedFridge?.key
         self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
     }
 
@@ -58,6 +61,7 @@ final class LiveActivityController {
         guard !started else { return }
         started = true
         lastSequence = connection.statusSequence
+        lastCoolerKey = connection.savedFridge?.key
         host.onEndedBySystem = { [weak self] in
             self?.planner.activityEnded()
             self?.updateTicker()
@@ -85,7 +89,10 @@ final class LiveActivityController {
             enabled: isEnabled,
             systemAllows: host.isAvailable,
             isForeground: isForeground(),
-            now: now()
+            now: now(),
+            coolerName: connection.savedFridge.flatMap {
+                CoolerNaming.mentionedName(of: $0, among: connection.savedFridges)
+            }
         ))
     }
 
@@ -97,6 +104,7 @@ final class LiveActivityController {
             _ = connection.statusSequence
             _ = connection.hasFreshStatus
             _ = connection.savedFridge
+            _ = connection.savedFridges
         } onChange: { [weak self] in
             // Runs before the change has landed; look at it on the next turn.
             Task { @MainActor in
@@ -107,9 +115,16 @@ final class LiveActivityController {
     }
 
     private func look() {
-        guard connection.savedFridge != nil else {
+        guard let cooler = connection.savedFridge else {
+            lastCoolerKey = nil
             perform(planner.stop())
             return
+        }
+        if cooler.key != lastCoolerKey {
+            // Another cooler is in use, by the user's choice or because it is the one nearby:
+            // the card for the one before has nothing more to follow.
+            lastCoolerKey = cooler.key
+            perform(planner.stop())
         }
         syncLink()
         guard connection.statusSequence != lastSequence else { return }

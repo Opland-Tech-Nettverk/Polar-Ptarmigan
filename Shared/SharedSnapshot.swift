@@ -17,19 +17,28 @@ struct SharedSnapshot: Codable, Equatable, Sendable {
     var updated: Date
     /// The link to the box was up when this was written.
     var connected: Bool
+    /// Which cooler these values come from: its address key. Not shown; the app uses it to tell
+    /// whose values are stored when the cooler in use changes.
+    var coolerKey: String?
+    /// The cooler's name, set only while several coolers are saved; one cooler needs no name.
+    var name: String?
 
     init(
         currentC: Int,
         targetC: Int,
         mode: String? = nil,
         updated: Date,
-        connected: Bool = true
+        connected: Bool = true,
+        coolerKey: String? = nil,
+        name: String? = nil
     ) {
         self.currentC = currentC
         self.targetC = targetC
         self.mode = mode
         self.updated = updated
         self.connected = connected
+        self.coolerKey = coolerKey
+        self.name = name
     }
 
     // A snapshot written by an older version of the app must still be readable.
@@ -40,6 +49,8 @@ struct SharedSnapshot: Codable, Equatable, Sendable {
         mode = try c.decodeIfPresent(String.self, forKey: .mode)
         updated = try c.decode(Date.self, forKey: .updated)
         connected = try c.decodeIfPresent(Bool.self, forKey: .connected) ?? true
+        coolerKey = try c.decodeIfPresent(String.self, forKey: .coolerKey)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
     }
 
     func age(at now: Date) -> TimeInterval {
@@ -128,7 +139,9 @@ enum SnapshotPolicy {
         guard let previous else { return Decision(write: true, reload: .now) }
         let waited = lastReload.map { now.timeIntervalSince($0) }
 
-        if previous.targetC != next.targetC || previous.mode != next.mode {
+        // A new target or mode, or another name (a rename, or another cooler), is what the user
+        // just asked for or switched to.
+        if previous.targetC != next.targetC || previous.mode != next.mode || previous.name != next.name {
             return Decision(write: true, reload: .now)
         }
         if previous.connected != next.connected {
