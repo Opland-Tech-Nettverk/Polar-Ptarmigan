@@ -46,6 +46,13 @@ targets:
       path: Generated/Ptarmigan-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        # The languages the app is translated into; the base (nb) text is in this file and the
+        # translations are in App/InfoPlist.xcstrings. The catalogs' source language and the
+        # project's development language are nb, but a device in any other language gets English.
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - nb
+          - en
         PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
         UILaunchScreen: {}
         NSSupportsLiveActivities: true
@@ -80,6 +87,10 @@ targets:
       path: Generated/PtarmiganWidget-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - nb
+          - en
         PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

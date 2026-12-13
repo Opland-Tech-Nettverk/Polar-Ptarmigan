@@ -4,6 +4,24 @@
     "%lld grader" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld degree"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld degrees"
+                }
+              }
+            }
+          }
+        },
         "nb" : {
           "variations" : {
             "plural" : {
@@ -27,6 +45,12 @@
     "Batterivern" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery Protection"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38,6 +62,12 @@
     "Boksen svarte ikke på kommandoene, så styring er slått av. Du kan fortsatt se temperaturen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler didn't respond to commands, so control is turned off. You can still see the temperature."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -49,6 +79,12 @@
     "Byttet til MAX for å kunne endre temperatur" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switched to MAX so the temperature can be changed"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -60,6 +96,12 @@
     "Denne boksen har ingen kanal for styring. Du kan se temperaturen, men ikke endre den." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This cooler has no control channel. You can see the temperature but not change it."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -68,9 +110,32 @@
         }
       }
     },
+    "Drikke" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drinks"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drikke"
+          }
+        }
+      }
+    },
     "Frakoblet" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -79,9 +144,32 @@
         }
       }
     },
+    "Frys" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frozen"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frys"
+          }
+        }
+      }
+    },
     "Henter status…" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getting status…"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -93,6 +181,12 @@
     "Holder temperaturen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Holding temperature"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -104,6 +198,12 @@
     "Høy" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -115,6 +215,12 @@
     "Innstillinger" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -126,6 +232,12 @@
     "Innstilt temperatur" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target Temperature"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -134,9 +246,32 @@
         }
       }
     },
+    "Kjøl" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chilled"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kjøl"
+          }
+        }
+      }
+    },
     "Kjøleboks" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -148,6 +283,12 @@
     "Kjøler ned" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooling down"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -159,6 +300,12 @@
     "Kjøler raskest, bruker mer strøm." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cools fastest, uses more power."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -170,6 +317,12 @@
     "Kommandoen ble ikke bekreftet. Prøv igjen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The command wasn't confirmed. Try again."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -181,6 +334,12 @@
     "Lav" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -192,6 +351,12 @@
     "Lukk produsentens app hvis den er åpen – boksen tar bare én tilkobling om gangen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close the manufacturer's app if it's open – the cooler accepts only one connection at a time."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -203,6 +368,12 @@
     "Middels" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -214,6 +385,12 @@
     "Modus" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -225,6 +402,12 @@
     "Mål" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -236,6 +419,12 @@
     "Nå" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -247,6 +436,12 @@
     "Nå %@, mål %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %@, target %@"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -258,6 +453,12 @@
     "Over målet" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Above target"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -269,6 +470,12 @@
     "Sender…" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending…"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -280,6 +487,12 @@
     "Senk temperaturen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lower the temperature"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -291,6 +504,12 @@
     "Slår av boksen før bilbatteriet blir for lavt." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches the cooler off before the car battery gets too low."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -302,6 +521,12 @@
     "Stillere og bruker mindre strøm." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quieter and uses less power."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -313,6 +538,12 @@
     "Styring er ikke tilgjengelig uten tilkobling." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control isn't available without a connection."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -324,6 +555,12 @@
     "Styring ikke bekreftet ennå" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control not confirmed yet"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -335,6 +572,12 @@
     "Styringstest pågår …" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control test in progress …"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -346,6 +589,12 @@
     "Venter på temperatur fra boksen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the temperature from the cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -357,6 +606,12 @@
     "Øk temperaturen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raise the temperature"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",

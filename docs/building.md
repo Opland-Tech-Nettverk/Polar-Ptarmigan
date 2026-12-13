@@ -24,3 +24,11 @@ DEVELOPMENT_TEAM = ABCDE12345
 2. Generate the project: `xcodegen generate`
 3. Open `Ptarmigan.xcodeproj` in Xcode 26.
 4. Run the `Ptarmigan` scheme on an iOS 26 device. Bluetooth does not work in the simulator.
+
+## Languages
+
+The app is in Norwegian Bokmål (`nb`, the source language) and English (`en`), and follows the language of the device. All text lives in String Catalogs (`*.xcstrings`) in `App/` and `Widget/`; the system permission text is in `InfoPlist.xcstrings`.
+
+A device set to any other language gets English: the catalogs' source language is `nb`, but `CFBundleDevelopmentRegion` in the app's and the widget's Info.plist is `en`, which is the language iOS falls back to when none of the device's languages match.
+
+When you add a string, give it both an `nb` and an `en` value. CI runs `python3 scripts/check-localizations.py`, which fails if a key lacks either one or if a translation has different format specifiers (`%@`, `%lld`) than the Norwegian text. To run it yourself: `python3 scripts/check-localizations.py`.

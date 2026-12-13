@@ -312,7 +312,7 @@ private struct LogRow: View {
     private var accessibilityText: String {
         var parts = [DiagnosticsFormatter.time(entry.time), DiagnosticsLabels.direction(entry.direction)]
         if !entry.bytes.isEmpty {
-            parts.append(String(localized: "\(String(entry.bytes.count)) byte", table: "Diagnostics"))
+            parts.append(String(localized: "\(entry.bytes.count) byte", table: "Diagnostics"))
         }
         if let note = entry.note { parts.append(note) }
         return parts.joined(separator: ", ")

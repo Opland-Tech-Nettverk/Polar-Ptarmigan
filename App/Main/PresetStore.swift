@@ -17,12 +17,23 @@ final class PresetStore {
     /// Where the list is stored inside the defaults.
     nonisolated static let defaultsKey = "presets.v1"
 
-    /// Drikke 6, Kjøl 2 and Frys −18, with fixed ids so every fresh store agrees.
-    nonisolated static let defaultPresets: [Preset] = [
-        Preset(id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000001")!, name: "Drikke", targetC: 6),
-        Preset(id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000002")!, name: "Kjøl", targetC: 2),
-        Preset(id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000003")!, name: "Frys", targetC: -18),
-    ]
+    /// Drinks 6, Chilled 2 and Frozen −18, with fixed ids so every fresh store agrees.
+    ///
+    /// The names come from `Main.xcstrings` in the language the app runs in. They are stored
+    /// as typed once the list is saved, so a stored list keeps the language it was saved in.
+    nonisolated static var defaultPresets: [Preset] {
+        [
+            Preset(
+                id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000001")!,
+                name: String(localized: "Drikke", table: "Main"), targetC: 6),
+            Preset(
+                id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000002")!,
+                name: String(localized: "Kjøl", table: "Main"), targetC: 2),
+            Preset(
+                id: UUID(uuidString: "5A1D0000-0000-4000-8000-000000000003")!,
+                name: String(localized: "Frys", table: "Main"), targetC: -18),
+        ]
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var stored: [Preset]

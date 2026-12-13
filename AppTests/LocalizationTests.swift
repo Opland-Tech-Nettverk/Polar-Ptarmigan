@@ -1,0 +1,52 @@
+import Foundation
+import Testing
+@testable import Ptarmigan
+
+/// The compiled app carries both languages, Norwegian as the source and English next to it.
+/// `scripts/check-localizations.py` checks that every catalog entry has both; these tests
+/// check that the built app really holds them.
+struct LocalizationTests {
+    /// The strings of one language, read straight from its `.lproj`, whatever the device language is.
+    private func bundle(for language: String) throws -> Bundle {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        return try #require(Bundle(path: path))
+    }
+
+    @Test func appIsBuiltWithBothLanguages() {
+        #expect(Bundle.main.localizations.contains("nb"))
+        #expect(Bundle.main.localizations.contains("en"))
+    }
+
+    /// The catalogs are written in Norwegian, but a device in any other language gets English:
+    /// the bundle's development region is the fallback when no localization matches.
+    @Test func unknownLanguagesFallBackToEnglish() {
+        #expect(Bundle.main.developmentLocalization == "en")
+    }
+
+    @Test func spokenDegreesFollowsTheLanguage() {
+        #expect(spokenDegrees(1, locale: Locale(identifier: "en")) == "1 degree")
+        #expect(spokenDegrees(3, locale: Locale(identifier: "en")) == "3 degrees")
+        #expect(spokenDegrees(1, locale: Locale(identifier: "nb")) == "1 grad")
+        #expect(spokenDegrees(3, locale: Locale(identifier: "nb")) == "3 grader")
+    }
+
+    @Test func bluetoothPermissionTextIsTranslated() throws {
+        let key = "NSBluetoothAlwaysUsageDescription"
+        #expect(try bundle(for: "en").localizedString(forKey: key, value: nil, table: "InfoPlist")
+            == "Ptarmigan uses Bluetooth to connect to the cooler and to show and control its temperature.")
+        #expect(try bundle(for: "nb").localizedString(forKey: key, value: nil, table: "InfoPlist")
+            == "Ptarmigan bruker Bluetooth for å koble til kjøleboksen og vise og styre temperaturen.")
+    }
+
+    @Test func theSameKeyReadsInBothLanguages() throws {
+        let norwegian = try bundle(for: "nb")
+        let english = try bundle(for: "en")
+
+        #expect(norwegian.localizedString(forKey: "Mistet kontakten med kjøleboksen", value: nil, table: "Alerts")
+            == "Mistet kontakten med kjøleboksen")
+        #expect(english.localizedString(forKey: "Mistet kontakten med kjøleboksen", value: nil, table: "Alerts")
+            == "Lost contact with the cooler")
+        #expect(english.localizedString(forKey: "Kjøler ned", value: nil, table: "Main") == "Cooling down")
+        #expect(english.localizedString(forKey: "Batterivern", value: nil, table: "Main") == "Battery Protection")
+    }
+}

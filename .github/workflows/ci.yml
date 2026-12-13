@@ -24,6 +24,17 @@ jobs:
       - name: Test FridgeProtocol
         run: swift test --package-path FridgeKit --filter FridgeProtocolTests
 
+  localization:
+    name: localization (String Catalogs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Every catalog key needs a Norwegian (nb) and an English (en) translation.
+      - name: Check the checker
+        run: python3 scripts/check-localizations.py --self-test
+      - name: Check translations
+        run: python3 scripts/check-localizations.py
+
   apple:
     name: apple (macOS)
     runs-on: macos-26

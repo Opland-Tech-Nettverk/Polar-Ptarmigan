@@ -278,7 +278,7 @@ struct MainContent: View {
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
                     .contentTransition(.numericText())
-                    .accessibilityLabel(Text(verbatim: target.map(spokenDegrees) ?? ""))
+                    .accessibilityLabel(Text(verbatim: target.map { spokenDegrees($0) } ?? ""))
                 Spacer(minLength: 8)
                 stepButton(symbol: "plus", label: mainText("Øk temperaturen"), delta: 1)
             }

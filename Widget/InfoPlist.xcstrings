@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "nb",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
