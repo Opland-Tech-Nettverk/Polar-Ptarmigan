@@ -9,7 +9,9 @@ PTARMIGAN_BUNDLE_PREFIX = net.opland.ptarmigan
 // Your Apple developer team ID. Empty by default.
 DEVELOPMENT_TEAM =
 
-MARKETING_VERSION = 0.1.0
+// The version users see, and the build number App Store Connect needs to be higher for every
+// upload (see docs/building.md). The app and the widget both read these two values.
+MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
 
 // Optional local overrides. Later assignments win, so keep this last.

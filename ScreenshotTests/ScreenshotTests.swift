@@ -2,7 +2,7 @@ import XCTest
 
 /// Takes the README screenshots on the simulator, with the app in demo mode (a pretend radio and
 /// made-up coolers), once in Norwegian and once in English. Each picture is attached to the test
-/// result under the name `<language>-<screen>`; `scripts/export-screenshots.sh` turns the
+/// result under the name `<language>-<screen>`; `scripts/export-screenshots.py` turns the
 /// attachments into the PNG files under `docs/images/screenshots/`.
 ///
 /// Run by the "Screenshots" workflow, not by the normal tests.

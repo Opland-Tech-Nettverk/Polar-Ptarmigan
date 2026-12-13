@@ -81,9 +81,38 @@ jobs:
               -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath "build/$CONFIG" CODE_SIGNING_ALLOWED=NO build
           done
-          grep -rl --binary-files=text "PtarmiganDemo" build/Debug/Build/Products/Debug-iphonesimulator/Ptarmigan.app \
+          DEBUG_APP=build/Debug/Build/Products/Debug-iphonesimulator/Ptarmigan.app
+          RELEASE_APP=build/Release/Build/Products/Release-iphonesimulator/Ptarmigan.app
+          # A wrong path would make grep find nothing and the check pass for the wrong reason.
+          test -d "$DEBUG_APP" || { echo "no Debug app at $DEBUG_APP"; exit 1; }
+          test -d "$RELEASE_APP" || { echo "no Release app at $RELEASE_APP"; exit 1; }
+          grep -rl --binary-files=text "PtarmiganDemo" "$DEBUG_APP" \
             || { echo "the check cannot find demo mode in the Debug build"; exit 1; }
-          if grep -rl --binary-files=text "PtarmiganDemo" build/Release/Build/Products/Release-iphonesimulator/Ptarmigan.app; then
+          if grep -rl --binary-files=text "PtarmiganDemo" "$RELEASE_APP"; then
             echo "demo mode is in the Release build"
             exit 1
           fi
+      - name: Release build has privacy manifests and one version
+        run: |
+          # App Store Connect refuses a build whose app or widget uses UserDefaults without a
+          # privacy manifest, and the widget must carry the same version and build as the app.
+          APP=build/Release/Build/Products/Release-iphonesimulator/Ptarmigan.app
+          WIDGET="$APP/PlugIns/PtarmiganWidget.appex"
+          test -d "$APP" || { echo "no Release app at $APP"; exit 1; }
+          test -d "$WIDGET" || { echo "no widget at $WIDGET"; exit 1; }
+          for BUNDLE in "$APP" "$WIDGET"; do
+            MANIFEST="$BUNDLE/PrivacyInfo.xcprivacy"
+            test -f "$MANIFEST" || { echo "no privacy manifest in $BUNDLE"; exit 1; }
+            plutil -lint "$MANIFEST"
+            test "$(plutil -extract NSPrivacyTracking raw "$MANIFEST")" = "false" \
+              || { echo "NSPrivacyTracking is not false in $MANIFEST"; exit 1; }
+            plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$MANIFEST" \
+              || { echo "no UserDefaults reason in $MANIFEST"; exit 1; }
+          done
+          for KEY in CFBundleShortVersionString CFBundleVersion; do
+            A=$(plutil -extract "$KEY" raw "$APP/Info.plist")
+            W=$(plutil -extract "$KEY" raw "$WIDGET/Info.plist")
+            echo "$KEY: app $A, widget $W"
+            test -n "$A" && test "$A" = "$W" || { echo "$KEY differs between app and widget"; exit 1; }
+            case "$A" in *'$('*) echo "$KEY is not resolved"; exit 1;; esac
+          done

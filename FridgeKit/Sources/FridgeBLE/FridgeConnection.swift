@@ -262,6 +262,9 @@ public final class FridgeConnection {
     public private(set) var isPollingStatus = false
     /// A control test holds the box: other sends are refused until it ends.
     public private(set) var isControlTestRunning = false
+    /// Tells one control test from the next: a test that was interrupted by a switch must not end
+    /// the hold of the test that came after it.
+    @ObservationIgnored private var controlTestToken = 0
 
     private let central: any BLECentral
     private let defaults: UserDefaults
@@ -274,6 +277,9 @@ public final class FridgeConnection {
     @ObservationIgnored private var connected: UUID?
     /// The cooler the user picked by hand, by address key. It is kept until the user picks
     /// another or it has been out of reach for `pinReleaseDelay`.
+    /// By design this is kept in memory only: after a relaunch the connection goes back to "nearest,
+    /// last used first". A pick that connected is the last used one anyway, so it usually comes back;
+    /// a pick that never connected is dropped, as it would be after `pinReleaseDelay`.
     @ObservationIgnored private var pinnedKey: String?
     /// A cooler that dropped and was replaced by another one on its own. Its connection attempt
     /// stays open while the other one is connected, so that it is noticed if it comes back.
@@ -371,6 +377,7 @@ public final class FridgeConnection {
     /// Saves `fridge` (a new cooler, or one already saved) as a cooler the user picked by
     /// hand, and connects to it. The picked cooler is kept until the user picks another.
     public func choose(_ fridge: DiscoveredFridge) {
+        interruptControlTest()
         releaseAll(except: fridge.id)
         stopScanning()
         resetLink()
@@ -402,6 +409,7 @@ public final class FridgeConnection {
             if connected == nil { restartPinTimer() }
             return
         }
+        interruptControlTest()
         releaseAll(except: cooler.id)
         endReconnectScan()
         resetLink()
@@ -464,6 +472,7 @@ public final class FridgeConnection {
             return
         }
 
+        interruptControlTest()
         stopScanning()
         releaseAll(except: nil)
         resetLink()
@@ -501,25 +510,42 @@ public final class FridgeConnection {
     ///
     /// `asControlTest` is for the control test only: while it holds the box
     /// (`beginControlTest`), every other send is refused.
-    public func sendReporting(_ command: FridgeCommand, asControlTest: Bool = false) async -> SendReport {
+    ///
+    /// `onlyOn` is for the control test too: the cooler (address key) and link generation the test
+    /// started on. If either has changed by the time the send runs, nothing is written.
+    public func sendReporting(
+        _ command: FridgeCommand, asControlTest: Bool = false, onlyOn link: (key: String, generation: Int)? = nil
+    ) async -> SendReport {
         let previous = sendQueue
         let task = Task {
             await previous?.value
-            return await self.perform(command, asControlTest: asControlTest)
+            return await self.perform(command, asControlTest: asControlTest, onlyOn: link)
         }
         sendQueue = Task { _ = await task.value }
         return await task.value
     }
 
     /// Takes the box for a control test. `false` when another test already holds it.
-    func beginControlTest() -> Bool {
-        guard !isControlTestRunning else { return false }
+    /// Returns a token for `endControlTest`, or `nil` when another test already holds the box.
+    func beginControlTest() -> Int? {
+        guard !isControlTestRunning else { return nil }
         isControlTestRunning = true
-        return true
+        controlTestToken += 1
+        return controlTestToken
     }
 
-    func endControlTest() {
+    /// Lets the box go. Does nothing if the test it belongs to was interrupted already.
+    func endControlTest(_ token: Int) {
+        guard token == controlTestToken else { return }
         isControlTestRunning = false
+    }
+
+    /// A deliberate switch or forget ends the hold at once, so the cooler the user switched to is
+    /// not blocked. The test itself notices the change and stops without writing.
+    private func interruptControlTest() {
+        guard isControlTestRunning else { return }
+        isControlTestRunning = false
+        controlTestToken += 1
     }
 
     /// Reads the status again now, if connected.
@@ -553,10 +579,16 @@ public final class FridgeConnection {
         case linkLost
     }
 
-    private func perform(_ requested: FridgeCommand, asControlTest: Bool) async -> SendReport {
+    private func perform(
+        _ requested: FridgeCommand, asControlTest: Bool, onlyOn link: (key: String, generation: Int)?
+    ) async -> SendReport {
         lastSideEffect = nil
         func report(_ failure: SendReport.Failure, wrote: Bool = false) -> SendReport {
             SendReport(result: .failed, wrote: wrote, failure: failure)
+        }
+        if let link, currentKey != link.key || linkGeneration != link.generation {
+            record(.event, [], note: "not sent: the cooler or the link changed since the test began")
+            return report(.linkLost)
         }
         if isControlTestRunning, !asControlTest {
             record(.event, [], note: "not sent: a control test is running")

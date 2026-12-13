@@ -8,6 +8,9 @@ import FridgeProtocol
 private let fridgeName = "SZ_SNM0A1B2C3D4E5F"
 private let fridgeID = UUID(uuidString: "6E0C2A51-3B7D-4F1A-9C2E-0A1B2C3D4E5F")!
 
+private let otherName = "SZ_SNM0F1E2D3C4B5A"
+private let otherID = UUID(uuidString: "0F9E8D7C-6B5A-4932-8170-FEDCBA987654")!
+
 private func frame(_ payload: [UInt8]) -> [UInt8] {
     var bytes: [UInt8] = [0x68, UInt8(payload.count)] + payload
     bytes.append(bytes.reduce(0, &+))
@@ -52,6 +55,27 @@ private final class Harness {
         central.advertise(fridgeName)
         connection.choose(connection.discovered[0])
         central.becomeReady()
+    }
+
+    /// Two saved coolers; the first one (`fridgeID`) is connected and in use.
+    func connectedWithAnother() {
+        central.setState(.poweredOn)
+        central.known.formUnion([fridgeID, otherID])
+        connection.startScan()
+        central.advertise(otherName, id: otherID)
+        central.advertise(fridgeName)
+        connection.choose(connection.discovered.first { $0.id == otherID }!)
+        connection.startScan()
+        central.advertise(fridgeName)
+        connection.choose(connection.discovered.first { $0.id == fridgeID }!)
+        central.becomeReady()
+    }
+
+    var other: SavedFridge { connection.savedFridges.first { $0.id == otherID }! }
+
+    func switchToAnother() {
+        connection.switchTo(other)
+        central.becomeReady(otherID)
     }
 
     func settle(until condition: () -> Bool) async -> Bool {
@@ -325,5 +349,103 @@ private final class Harness {
         #expect(harness.central.writes == [.setMode(.max, legacy: false), .setMode(.eco, legacy: false)])
         #expect(!harness.connection.isControlTestRunning)
         #expect(other.availability == .ready)
+    }
+
+    // A switch or a forget must end the test: the other cooler is never verified and never written to.
+
+    @Test func switchingDuringTheUnconfirmedWaitStopsTheTest() async {
+        let harness = Harness()
+        harness.connectedWithAnother()
+        harness.central.deliver(ecoStatus)
+
+        let task = Task { await harness.test.run() }
+        #expect(await harness.settle { harness.central.writes.count == 1 })
+        harness.switchToAnother()
+        // The hold ends at once, so the cooler switched to is not blocked.
+        #expect(!harness.connection.isControlTestRunning)
+        // The other cooler reports the opposite mode, as the test was waiting for.
+        harness.central.deliver(maxStatus, id: otherID)
+        await harness.runTimeouts()
+        await task.value
+
+        #expect(harness.test.outcome == .interrupted)
+        #expect(harness.central.writes == [.setMode(.max, legacy: false)])
+        #expect(harness.connection.control == .unverified)
+        #expect(harness.connection.savedFridges.allSatisfy { !$0.isControlVerified })
+        #expect(!harness.test.isRunning)
+        #expect(!harness.connection.isControlTestRunning)
+    }
+
+    @Test func switchingWhileTheTestWatchesStopsTheTest() async {
+        let harness = Harness()
+        harness.connectedWithAnother()
+        harness.central.deliver(ecoStatus)
+
+        let task = Task { await harness.test.run() }
+        #expect(await harness.settle { harness.central.writes.count == 1 })
+        await harness.idle()
+        harness.clock.advance(by: 5)
+        #expect(await harness.settle { harness.central.writes.count == 2 })
+        await harness.idle()
+        harness.clock.advance(by: 5)
+        // Both tries timed out; the test now watches. The user switches, and the other cooler
+        // shows the opposite mode.
+        await harness.idle()
+        harness.switchToAnother()
+        harness.central.deliver(maxStatus, id: otherID)
+        await harness.runTimeouts()
+        await task.value
+
+        #expect(harness.test.outcome == .interrupted)
+        // Only the two tries to the first cooler; nothing was sent back to the other one.
+        #expect(harness.central.writes == [.setMode(.max, legacy: false), .setMode(.max, legacy: false)])
+        #expect(harness.connection.control == .unverified)
+        #expect(harness.connection.savedFridges.allSatisfy { !$0.isControlVerified })
+        #expect(harness.test.steps.map(\.result) == [.notConfirmed])
+    }
+
+    @Test func forgettingTheCoolerDuringTheTestStopsTheTest() async {
+        let harness = Harness()
+        harness.connectedWithAnother()
+        harness.central.deliver(ecoStatus)
+
+        let task = Task { await harness.test.run() }
+        #expect(await harness.settle { harness.central.writes.count == 1 })
+        harness.connection.forget()
+        harness.central.becomeReady(otherID)
+        harness.central.deliver(maxStatus, id: otherID)
+        await harness.runTimeouts()
+        await task.value
+
+        #expect(harness.test.outcome == .interrupted)
+        #expect(harness.central.writes == [.setMode(.max, legacy: false)])
+        #expect(harness.connection.savedFridges.map(\.id) == [otherID])
+        #expect(harness.connection.control == .unverified)
+        #expect(!harness.connection.savedFridges[0].isControlVerified)
+        #expect(!harness.connection.isControlTestRunning)
+    }
+
+    @Test func switchingAfterTheFirstStepNeverSendsTheRestoreToTheOtherCooler() async {
+        let harness = Harness()
+        harness.connectedWithAnother()
+        harness.central.deliver(ecoStatus)
+
+        let task = Task { await harness.test.run() }
+        #expect(await harness.settle { harness.central.writes.count == 1 })
+        harness.central.deliver(maxStatus)
+        #expect(await harness.settle { harness.central.writes.count == 2 })
+        harness.switchToAnother()
+        harness.central.deliver(maxStatus, id: otherID)
+        await harness.runTimeouts()
+        await task.value
+
+        // Control of the first cooler was proven by the first step; the restore could not be
+        // confirmed, so the warning stays. The other cooler is neither verified nor written to.
+        #expect(harness.test.outcome == .confirmed)
+        #expect(harness.test.possiblyLeftIn == .max)
+        #expect(harness.central.writes.count == 2)
+        #expect(harness.central.writes.last == .setMode(.eco, legacy: false))
+        #expect(!harness.other.isControlVerified)
+        #expect(harness.connection.control == .unverified)
     }
 }

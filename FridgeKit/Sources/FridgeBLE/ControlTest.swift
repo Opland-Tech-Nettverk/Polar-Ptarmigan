@@ -14,6 +14,11 @@ import Observation
 /// the address is only probably wrong: the box may apply the change late, and a
 /// connection that polls cannot see a change at once. After a timeout the test
 /// keeps watching for a few seconds and, if the mode changes late, sends it back.
+///
+/// The test belongs to the cooler and the link it started on. If the user switches to another
+/// cooler or forgets this one, or the link comes up again, at any point (including while it
+/// watches), the test stops with `interrupted`: it never marks another cooler as verified and
+/// never sends the restoring mode to another cooler.
 @MainActor
 @Observable
 public final class ControlTest {
@@ -102,24 +107,29 @@ public final class ControlTest {
     /// connection, or `availability` is not `.ready`.
     public func run() async {
         guard !isRunning, availability == .ready, let original = connection.status?.mode,
-            connection.beginControlTest()
+            let key = connection.savedFridge?.key,
+            let token = connection.beginControlTest()
         else { return }
+        let link = Link(key: key, generation: connection.linkGeneration)
         isRunning = true
         defer {
             isRunning = false
-            connection.endControlTest()
+            connection.endControlTest(token)
         }
         steps = []
         outcome = nil
         possiblyLeftIn = nil
 
         let opposite: CoolingMode = original == .max ? .eco : .max
-        let generation = connection.linkGeneration
 
-        let first = await connection.sendReporting(.setMode(opposite, legacy: false), asControlTest: true)
+        let first = await connection.sendReporting(
+            .setMode(opposite, legacy: false), asControlTest: true, onlyOn: link.pair
+        )
         var landed: StepResult? = first.wrote && first.result == .confirmed ? .confirmed : nil
         if first.wrote { possiblyLeftIn = opposite }
-        if landed == nil, first.wrote, first.failure == .unconfirmed, await watch(for: opposite) {
+        if landed == nil, first.wrote, first.failure == .unconfirmed, await watch(for: opposite, on: link),
+            isOn(link)
+        {
             _ = connection.confirmLate(.setMode(opposite, legacy: false))
             landed = .confirmedLate
         }
@@ -127,23 +137,43 @@ public final class ControlTest {
             steps.append(Step(id: 0, kind: .sent, mode: opposite, result: landed ?? .notConfirmed))
         }
 
-        if landed != nil {
-            let back = await connection.sendReporting(.setMode(original, legacy: false), asControlTest: true)
+        if landed != nil, !isOn(link) {
+            // The user moved on to another cooler before the mode could be sent back. This one
+            // keeps the mode the test gave it, and the other one is not touched.
+            outcome = .interrupted
+        } else if landed != nil {
+            let back = await connection.sendReporting(
+                .setMode(original, legacy: false), asControlTest: true, onlyOn: link.pair
+            )
             var result: StepResult = back.result == .confirmed ? .confirmed : .notConfirmed
-            if result == .notConfirmed, back.wrote, back.failure == .unconfirmed, await watch(for: original) {
+            if result == .notConfirmed, back.wrote, back.failure == .unconfirmed,
+                await watch(for: original, on: link)
+            {
                 result = .confirmedLate
             }
             steps.append(Step(id: 1, kind: .restored, mode: original, result: result))
             if result != .notConfirmed { possiblyLeftIn = nil }
             outcome = .confirmed
         } else {
-            outcome = failure(of: first, generation: generation)
+            outcome = failure(of: first, link: link)
         }
     }
 
-    private func failure(of report: SendReport, generation: Int) -> Outcome {
+    /// The cooler and the link generation the test started on.
+    private struct Link {
+        let key: String
+        let generation: Int
+        var pair: (key: String, generation: Int) { (key, generation) }
+    }
+
+    /// Still the same cooler on the same link.
+    private func isOn(_ link: Link) -> Bool {
+        connection.savedFridge?.key == link.key && connection.linkGeneration == link.generation
+    }
+
+    private func failure(of report: SendReport, link: Link) -> Outcome {
         if report.failure == .noCommandCharacteristic { return .noCommandCharacteristic }
-        let lostLink = connection.state != .connected || connection.linkGeneration != generation
+        let lostLink = connection.state != .connected || !isOn(link)
         switch report.failure {
         case .notConnected, .blocked, .linkLost:
             return .interrupted
@@ -158,12 +188,14 @@ public final class ControlTest {
     }
 
     /// Watches for a status, received from now on, that shows `mode`.
-    private func watch(for mode: CoolingMode) async -> Bool {
+    /// Gives up as soon as the cooler or the link is no longer the one the test started on.
+    private func watch(for mode: CoolingMode, on link: Link) async -> Bool {
         let before = connection.statusSequence
         for _ in 0..<Self.graceSteps {
+            guard isOn(link) else { return false }
             connection.refreshStatus()
             await connection.pause(for: Self.graceStep)
-            if connection.state != .connected { return false }
+            if connection.state != .connected || !isOn(link) { return false }
             if connection.statusSequence > before, connection.status?.mode == mode { return true }
         }
         return false
