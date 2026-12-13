@@ -1,19 +1,43 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
-    "%@ byte" : {
+    "%lld byte" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ bytes"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld bytes"
+                }
+              }
+            }
           }
         },
         "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ byte"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld byte"
+                }
+              }
+            }
           }
         }
       }
@@ -24,7 +48,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App version"
+            "value" : "App Version"
           }
         },
         "nb" : {
@@ -228,7 +252,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Share log"
+            "value" : "Share Log"
           }
         },
         "nb" : {
@@ -341,6 +365,23 @@
         }
       }
     },
+    "hendelse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "event"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hendelse"
+          }
+        }
+      }
+    },
     "Ikke bekreftet ennå" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,6 +429,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ingen oppføringer ennå."
+          }
+        }
+      }
+    },
+    "inn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "inn"
           }
         }
       }
@@ -449,7 +507,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "MAC address"
+            "value" : "MAC Address"
           }
         },
         "nb" : {
@@ -483,7 +541,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Protocol version"
+            "value" : "Protocol Version"
           }
         },
         "nb" : {
@@ -500,7 +558,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ptarmigan diagnostics log"
+            "value" : "Ptarmigan Diagnostics Log"
           }
         },
         "nb" : {
@@ -517,7 +575,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restored %@ … confirmed after a while ✓"
+            "value" : "Set back to %@ … confirmed after a while ✓"
           }
         },
         "nb" : {
@@ -534,7 +592,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restored %@ … confirmed ✓"
+            "value" : "Set back to %@ … confirmed ✓"
           }
         },
         "nb" : {
@@ -551,7 +609,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restored %@ … not confirmed ✗"
+            "value" : "Set back to %@ … not confirmed ✗"
           }
         },
         "nb" : {
@@ -687,7 +745,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Include full address"
+            "value" : "Include Full Address"
           }
         },
         "nb" : {
@@ -704,7 +762,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Test control"
+            "value" : "Test Control"
           }
         },
         "nb" : {
@@ -823,7 +881,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap “Share log” below and send the log so the problem can be found."
+            "value" : "Tap “Share Log” below and send the log so the problem can be found."
           }
         },
         "nb" : {
@@ -868,57 +926,6 @@
         }
       }
     },
-    "Venter på første status fra boksen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for the first status from the cooler."
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Venter på første status fra boksen."
-          }
-        }
-      }
-    },
-    "hendelse" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "event"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hendelse"
-          }
-        }
-      }
-    },
-    "inn" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "in"
-          }
-        },
-        "nb" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "inn"
-          }
-        }
-      }
-    },
     "ut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -932,6 +939,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ut"
+          }
+        }
+      }
+    },
+    "Venter på første status fra boksen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the first status from the cooler."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Venter på første status fra boksen."
           }
         }
       }

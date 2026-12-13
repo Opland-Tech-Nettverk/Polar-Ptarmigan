@@ -58,7 +58,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Handy after you've put in warm food or drinks"
+            "value" : "Useful after adding warm food or drinks"
           }
         },
         "nb" : {
@@ -92,7 +92,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Forget this cooler"
+            "value" : "Forget This Cooler"
           }
         },
         "nb" : {
@@ -126,7 +126,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick picks"
+            "value" : "Quick Picks"
           }
         },
         "nb" : {
@@ -160,7 +160,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Source code"
+            "value" : "Source Code"
           }
         },
         "nb" : {
@@ -228,7 +228,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Live Activity while cooling down"
+            "value" : "Live Activity While Cooling Down"
           }
         },
         "nb" : {
@@ -296,7 +296,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quick pick name"
+            "value" : "Quick Pick Name"
           }
         },
         "nb" : {
@@ -398,7 +398,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reset to defaults"
+            "value" : "Reset to Defaults"
           }
         },
         "nb" : {
@@ -432,7 +432,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alert if it gets too warm"
+            "value" : "Alert If It Gets Too Warm"
           }
         },
         "nb" : {
@@ -449,7 +449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alert if the connection drops"
+            "value" : "Alert If the Connection Drops"
           }
         },
         "nb" : {
@@ -466,7 +466,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alert when the target is reached"
+            "value" : "Alert When the Target Is Reached"
           }
         },
         "nb" : {

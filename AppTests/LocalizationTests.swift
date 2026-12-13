@@ -15,7 +15,27 @@ struct LocalizationTests {
     @Test func appIsBuiltWithBothLanguages() {
         #expect(Bundle.main.localizations.contains("nb"))
         #expect(Bundle.main.localizations.contains("en"))
-        #expect(Bundle.main.developmentLocalization == "nb")
+    }
+
+    /// The catalogs are written in Norwegian, but a device in any other language gets English:
+    /// the bundle's development region is the fallback when no localization matches.
+    @Test func unknownLanguagesFallBackToEnglish() {
+        #expect(Bundle.main.developmentLocalization == "en")
+    }
+
+    @Test func spokenDegreesFollowsTheLanguage() {
+        #expect(spokenDegrees(1, locale: Locale(identifier: "en")) == "1 degree")
+        #expect(spokenDegrees(3, locale: Locale(identifier: "en")) == "3 degrees")
+        #expect(spokenDegrees(1, locale: Locale(identifier: "nb")) == "1 grad")
+        #expect(spokenDegrees(3, locale: Locale(identifier: "nb")) == "3 grader")
+    }
+
+    @Test func bluetoothPermissionTextIsTranslated() throws {
+        let key = "NSBluetoothAlwaysUsageDescription"
+        #expect(try bundle(for: "en").localizedString(forKey: key, value: nil, table: "InfoPlist")
+            == "Ptarmigan uses Bluetooth to connect to the cooler and to show and control its temperature.")
+        #expect(try bundle(for: "nb").localizedString(forKey: key, value: nil, table: "InfoPlist")
+            == "Ptarmigan bruker Bluetooth for å koble til kjøleboksen og vise og styre temperaturen.")
     }
 
     @Test func theSameKeyReadsInBothLanguages() throws {

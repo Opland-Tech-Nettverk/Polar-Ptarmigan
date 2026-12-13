@@ -1,6 +1,24 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
+    "%@ · mål %@" : {
+      "extractionState" : "manual",
+      "comment" : "Inline Lock Screen widget: the temperature now and the target. Keep it short.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · goal %@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · mål %@"
+          }
+        }
+      }
+    },
     "akkurat nå" : {
       "extractionState" : "manual",
       "localizations" : {

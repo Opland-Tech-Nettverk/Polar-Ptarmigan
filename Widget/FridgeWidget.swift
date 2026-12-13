@@ -258,7 +258,8 @@ private struct InlineView: View {
     var body: some View {
         if let snapshot = entry.snapshot {
             Label {
-                Text(verbatim: "\(TemperatureText.degrees(snapshot.currentC)) · \(goalText(snapshot))")
+                // Short on purpose: the inline slot is one line of about 20 characters, so no mode here.
+                Text(verbatim: String(localized: "\(TemperatureText.degrees(snapshot.currentC)) · mål \(TemperatureText.degrees(snapshot.targetC))"))
             } icon: {
                 HintIcon(entry: entry)
             }

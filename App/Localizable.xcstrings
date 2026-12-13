@@ -126,7 +126,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Find your cooler"
+            "value" : "Find Your Cooler"
           }
         },
         "nb" : {
@@ -160,7 +160,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Found nearby"
+            "value" : "Found Nearby"
           }
         },
         "nb" : {
@@ -296,7 +296,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search again"
+            "value" : "Search Again"
           }
         },
         "nb" : {
