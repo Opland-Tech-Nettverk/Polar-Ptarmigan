@@ -208,6 +208,90 @@ struct AlertCoordinatorTests {
         #expect(h.center.delivered.isEmpty)
     }
 
+    /// Saves a second cooler next to the connected one and connects to it, as the user does
+    /// from the connect screen. Returns it.
+    private func addSecondCooler(_ h: Harness) -> SavedFridge? {
+        h.central.known.insert(otherID)
+        h.connection.startScan()
+        h.central.advertise(secondName, id: otherID)
+        guard let found = h.connection.discovered.first(where: { $0.id == otherID }) else {
+            Issue.record("the second cooler was not discovered")
+            return nil
+        }
+        h.connection.choose(found)
+        h.central.becomeReady(otherID)
+        return h.connection.savedFridge
+    }
+
+    @Test func switchingByHandIsNotALostConnection() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+
+        // Back to the first cooler by hand, while the second one was cooling.
+        h.connection.switchTo(h.connection.savedFridges[0])
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        #expect(h.center.pending.isEmpty)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func switchingByHandAfterADropWithdrawsTheScheduledNotification() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        h.central.disconnect()
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+
+        guard addSecondCooler(h) != nil else { return }
+        await h.settle()
+        #expect(h.center.pending.isEmpty)
+        await h.advance(900)
+        #expect(h.center.delivered.isEmpty)
+    }
+
+    @Test func switchingByHandStartsTheAlertEngineOver() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 9, target: 6)
+        await h.settle()
+        await h.advance(300)
+
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 9, target: 6), id: otherID)
+        await h.settle()
+        // The five minutes the first cooler was warm do not count for the second one.
+        await h.advance(400)
+        #expect(h.center.delivered(.tooWarm).isEmpty)
+        await h.advance(240)
+        #expect(h.center.delivered(.tooWarm).count == 1)
+    }
+
+    @Test func theCoolerInUseIsWatchedAfterASwitch() async {
+        let h = Harness()
+        h.connect()
+        h.send(current: 6, target: 4)
+        await h.settle()
+        guard addSecondCooler(h) != nil else { return }
+        h.central.deliver(statusFrame(current: 6, target: 4), id: otherID)
+        await h.settle()
+
+        // The second cooler was cooling and is lost: that is reported, once.
+        h.central.disconnect(otherID)
+        await h.settle()
+        #expect(h.center.pending[lostID]?.delay == 300)
+        await h.advance(310)
+        h.center.deliverDue()
+        #expect(h.center.delivered(.connectionLost).count == 1)
+    }
+
     @Test func aNewBoxStartsWithoutTheOldBoxsState() async {
         let h = Harness()
         h.connect()

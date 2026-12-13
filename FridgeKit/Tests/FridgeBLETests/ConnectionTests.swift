@@ -281,9 +281,10 @@ private final class Harness {
         #expect(h.central.events.contains(.stopScan))
         #expect(h.central.events.contains(.connect(fridgeID)))
         #expect(h.connection.state == .connecting)
-        #expect(h.defaults.string(forKey: "fridge.id") == fridgeID.uuidString)
-        #expect(h.defaults.string(forKey: "fridge.mac") == fridgeHex)
-        #expect(h.defaults.string(forKey: "fridge.name") == fridgeName)
+        #expect(h.connection.savedFridge?.id == fridgeID)
+        #expect(h.connection.savedFridge?.mac == syntheticMac())
+        #expect(h.connection.savedFridge?.name == fridgeName)
+        #expect(h.defaults.data(forKey: "coolers.list") != nil)
 
         h.central.becomeReady()
         #expect(h.connection.state == .connected)
@@ -334,7 +335,10 @@ private final class Harness {
         h.central.advertise(fridgeName, id: otherID)
         #expect(h.central.events.contains(.stopScan))
         #expect(h.central.events.contains(.connect(otherID)))
-        #expect(h.defaults.string(forKey: "fridge.id") == otherID.uuidString)
+        #expect(h.connection.savedFridge?.id == otherID)
+        // The new identifier is stored: a relaunch looks for the box under it.
+        let relaunched = Harness(suite: h.suite)
+        #expect(relaunched.connection.savedFridge?.id == otherID)
     }
 
     @Test func restoredConnectionToAnotherBoxIsCancelled() {
@@ -525,6 +529,8 @@ private final class Harness {
         for key in ["fridge.id", "fridge.mac", "fridge.name", "fridge.verifiedMac"] {
             #expect(h.defaults.string(forKey: key) == nil)
         }
+        #expect(h.connection.savedFridges.isEmpty)
+        #expect(Harness(suite: h.suite).connection.savedFridge == nil)
 
         // Nothing reconnects after the box is forgotten.
         h.central.disconnect()
@@ -746,7 +752,7 @@ private final class Harness {
         #expect(h.connection.control == .readOnly)
         #expect(h.connection.readOnlyReason == .unconfirmed)
         #expect(h.connection.status?.targetC == 4) // status is still shown
-        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == nil) // read-only is never stored
+        #expect(h.connection.savedFridge?.isControlVerified == false) // read-only is never stored
     }
 
     @Test func failureAfterVerificationKeepsControl() async {
@@ -885,7 +891,7 @@ private final class Harness {
         #expect(await settle { first.central.writes.count == 1 })
         first.central.deliver(statusFrame(current: 9, target: 2, notify: true))
         #expect(await task.value == .confirmed)
-        #expect(first.defaults.string(forKey: "fridge.verifiedMac") == fridgeHex)
+        #expect(first.connection.savedFridge?.isControlVerified == true)
 
         // Next launch. The first harness stays alive: it owns the stored suite.
         withExtendedLifetime(first) {
@@ -911,11 +917,11 @@ private final class Harness {
         // The same address keeps its verification.
         h.connection.choose(h.connection.discovered[0])
         #expect(h.connection.control == .verified)
-        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == fridgeHex)
+        #expect(h.connection.savedFridge?.isControlVerified == true)
 
         h.connection.choose(h.connection.discovered[1])
         #expect(h.connection.control == .unverified)
-        #expect(h.defaults.string(forKey: "fridge.verifiedMac") == nil)
+        #expect(h.connection.savedFridge?.isControlVerified == false)
     }
 
     // MARK: Write safety

@@ -86,11 +86,76 @@ public struct DiscoveredFridge: Identifiable, Equatable, Sendable {
     }
 }
 
-/// The box the user chose, as stored in the App Group.
+/// A cooler the user has saved, as stored in the App Group.
 public struct SavedFridge: Equatable, Sendable {
+    /// The longest name a user can give a cooler.
+    public static let maxNicknameLength = 24
+
+    /// The identifier CoreBluetooth gave the cooler on this phone. It can change; `mac` does not.
     public let id: UUID
     public let mac: MacAddress
+    /// The name the cooler advertises (`SZ_SNM…`).
     public let name: String
+    /// The name the user chose, or `nil` while the cooler has none.
+    public internal(set) var nickname: String?
+    /// When the app was last connected to it, or `nil` if it never was.
+    public internal(set) var lastUsed: Date?
+    /// Control of this cooler was confirmed by a status that showed a change.
+    public internal(set) var isControlVerified: Bool
+
+    public init(
+        id: UUID, mac: MacAddress, name: String,
+        nickname: String? = nil, lastUsed: Date? = nil, isControlVerified: Bool = false
+    ) {
+        self.id = id
+        self.mac = mac
+        self.name = name
+        self.nickname = nickname
+        self.lastUsed = lastUsed
+        self.isControlVerified = isControlVerified
+    }
+
+    /// Twelve upper-case hex digits: the same cooler has the same key whatever its identifier is.
+    public var key: String { Self.key(for: mac) }
+
+    public static func key(for mac: MacAddress) -> String {
+        let digits = Array("0123456789ABCDEF")
+        return String(mac.bytes.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 0x0F)]] })
+    }
+
+    /// A nickname as it is kept: trimmed and shortened, or `nil` when nothing is left.
+    public static func cleanedNickname(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return String(trimmed.prefix(maxNicknameLength))
+    }
+}
+
+/// How a `SavedFridge` is written to the defaults.
+private struct StoredFridge: Codable {
+    var id: UUID
+    var mac: String
+    var name: String
+    var nickname: String?
+    var lastUsed: Date?
+    var verified: Bool
+
+    init(_ fridge: SavedFridge) {
+        id = fridge.id
+        mac = fridge.key
+        name = fridge.name
+        nickname = fridge.nickname
+        lastUsed = fridge.lastUsed
+        verified = fridge.isControlVerified
+    }
+
+    var fridge: SavedFridge? {
+        guard let address = MacAddress(advertisedName: MacAddress.namePrefix + mac) else { return nil }
+        return SavedFridge(
+            id: id, mac: address, name: name,
+            nickname: nickname, lastUsed: lastUsed, isControlVerified: verified
+        )
+    }
 }
 
 /// One entry in the diagnostics log: a frame sent or received, bytes that were
@@ -118,7 +183,12 @@ public struct LogEntry: Equatable, Sendable {
     }
 }
 
-/// Finds, connects to and talks to one box, and keeps the link up.
+/// Finds, connects to and talks to the saved coolers, one at a time, and keeps the link up.
+///
+/// The user can save several coolers. The app connects to whichever one it finds nearby (the
+/// one used last if several are), and a cooler the user picks by hand is kept until the user
+/// picks another, or the cooler has been out of reach for `pinReleaseDelay`. `savedFridge` is
+/// the cooler in use: the one that is connected, or the one that is tried first.
 @MainActor
 @Observable
 public final class FridgeConnection {
@@ -132,6 +202,12 @@ public final class FridgeConnection {
     /// further failure, up to `maxRetryDelay`.
     public nonisolated static let retryDelay: TimeInterval = 2
     public nonisolated static let maxRetryDelay: TimeInterval = 30
+    /// With several coolers saved, the one used last is tried first; the others are tried
+    /// after this long if it has not answered.
+    public nonisolated static let fallbackDelay: TimeInterval = 3
+    /// A cooler picked by hand that stays out of reach this long is let go, so the others
+    /// are tried too.
+    public nonisolated static let pinReleaseDelay: TimeInterval = 60
     /// Status read interval when notifications cannot be turned on.
     public nonisolated static let pollInterval: TimeInterval = 15
     public nonisolated static let logLimit = 200
@@ -141,10 +217,12 @@ public final class FridgeConnection {
     public nonisolated static let appGroupInfoKey = "PtarmiganAppGroup"
 
     enum Key {
+        /// The saved coolers, as JSON. `.readOnly` is never stored.
+        static let list = "coolers.list"
+        // The single cooler of earlier versions. Moved into the list at launch, then removed.
         static let id = "fridge.id"
         static let mac = "fridge.mac"
         static let name = "fridge.name"
-        /// The address (12 hex digits) whose control was confirmed. `.readOnly` is never stored.
         static let verifiedMac = "fridge.verifiedMac"
     }
 
@@ -156,7 +234,15 @@ public final class FridgeConnection {
     public private(set) var lastSideEffect: SideEffect?
     public private(set) var discovered: [DiscoveredFridge] = []
     public private(set) var log: [LogEntry] = []
-    public private(set) var savedFridge: SavedFridge?
+    /// Every saved cooler, in the order they were added.
+    public private(set) var savedFridges: [SavedFridge] = []
+    /// The address key of the cooler in use. `nil` only while no cooler is saved.
+    private var currentKey: String?
+    /// The cooler in use: the connected one, or the one tried first. `nil` while none is saved.
+    public var savedFridge: SavedFridge? {
+        guard let currentKey else { return nil }
+        return savedFridges.first { $0.key == currentKey }
+    }
     /// Counts every log entry ever recorded; with `log.count` it gives each entry a stable number.
     public private(set) var logTotal = 0
     /// Increases each time the link comes up.
@@ -175,21 +261,27 @@ public final class FridgeConnection {
     private let clock: any ConnectionClock
     private let proxy = DelegateProxy()
 
-    /// The peripheral a connection is pending or open for.
-    @ObservationIgnored private var target: UUID?
+    /// The peripherals a connection is pending or open for.
+    @ObservationIgnored private var attempts: Set<UUID> = []
     /// The peripheral whose characteristics are ready.
     @ObservationIgnored private var connected: UUID?
+    /// The cooler the user picked by hand, by address key. It is kept until the user picks
+    /// another or it has been out of reach for `pinReleaseDelay`.
+    @ObservationIgnored private var pinnedKey: String?
     /// The user asked for a scan (the connect screen).
     @ObservationIgnored private var userScan = false
-    /// Scanning because the saved box could not be retrieved by identifier.
-    @ObservationIgnored private var reconnectScan = false
+    /// Scanning because saved coolers could not be retrieved by identifier: the address keys
+    /// still to be found.
+    @ObservationIgnored private var scanningFor: Set<String> = []
     @ObservationIgnored private var connectTimer: (any ScheduledAction)?
-    @ObservationIgnored private var retryTimer: (any ScheduledAction)?
+    @ObservationIgnored private var retryTimers: [UUID: any ScheduledAction] = [:]
+    @ObservationIgnored private var fallbackTimer: (any ScheduledAction)?
+    @ObservationIgnored private var pinTimer: (any ScheduledAction)?
     @ObservationIgnored private var pollTimer: (any ScheduledAction)?
     @ObservationIgnored private var waitPollTimer: (any ScheduledAction)?
-    /// Failed attempts since the last successful connection, for the retry backoff.
-    @ObservationIgnored private var failureCount = 0
-    /// Restored peripherals that are not the saved box; cancelled once the radio is on.
+    /// Failed attempts since the last successful connection, per peripheral, for the retry backoff.
+    @ObservationIgnored private var failureCounts: [UUID: Int] = [:]
+    /// Restored peripherals that are not saved coolers; cancelled once the radio is on.
     @ObservationIgnored private var restoredToCancel: [UUID] = []
     @ObservationIgnored private var readAssembler = LoggingAssembler()
     @ObservationIgnored private var notifyAssembler = LoggingAssembler()
@@ -208,11 +300,11 @@ public final class FridgeConnection {
         self.central = central
         self.defaults = defaults
         self.clock = clock
-        let saved = Self.loadFridge(from: defaults)
-        self.savedFridge = saved
-        if let saved, defaults.string(forKey: Key.verifiedMac) == Self.hex(saved.mac) {
-            self.control = .verified
-        }
+        let saved = Self.loadFridges(from: defaults)
+        self.savedFridges = saved
+        let first = Self.preferred(in: saved)
+        self.currentKey = first?.key
+        if first?.isControlVerified == true { self.control = .verified }
         proxy.connection = self
         central.delegate = proxy
         apply(central.state)
@@ -255,40 +347,96 @@ public final class FridgeConnection {
         discovered = []
         guard central.state == .poweredOn else { return }
         central.startScan()
-        if savedFridge == nil { state = .scanning }
+        if savedFridges.isEmpty { state = .scanning }
     }
 
-    /// Ends a scan started by `startScan`. A scan for the saved box keeps running.
+    /// Ends a scan started by `startScan`. A scan for the saved coolers keeps running.
     public func stopScan() {
         guard userScan else { return }
         userScan = false
-        if !reconnectScan { central.stopScan() }
+        if scanningFor.isEmpty { central.stopScan() }
         if state == .scanning { state = .idle }
     }
 
-    /// Saves `fridge` as the box to use and connects to it.
+    /// Saves `fridge` (a new cooler, or one already saved) as a cooler the user picked by
+    /// hand, and connects to it. The picked cooler is kept until the user picks another.
     public func choose(_ fridge: DiscoveredFridge) {
-        if let target, target != fridge.id { central.cancelConnection(target) }
+        releaseAll(except: fridge.id)
         stopScanning()
         resetLink()
-        status = nil
-        hasFreshStatus = false
-        legacyModeCodes = false
-        lastSideEffect = nil
-        // Control proven for this address stays proven; another address starts over.
-        let sameAddress = defaults.string(forKey: Key.verifiedMac) == Self.hex(fridge.mac)
-        if !sameAddress { defaults.removeObject(forKey: Key.verifiedMac) }
-        control = sameAddress ? .verified : .unverified
-        readOnlyReason = nil
-        save(SavedFridge(id: fridge.id, mac: fridge.mac, name: fridge.name))
+        let key = SavedFridge.key(for: fridge.mac)
+        if let index = savedFridges.firstIndex(where: { $0.key == key }) {
+            // The same address keeps its name and what is known about its control.
+            let old = savedFridges[index]
+            savedFridges[index] = SavedFridge(
+                id: fridge.id, mac: fridge.mac, name: fridge.name,
+                nickname: old.nickname, lastUsed: old.lastUsed, isControlVerified: old.isControlVerified
+            )
+        } else {
+            savedFridges.append(SavedFridge(id: fridge.id, mac: fridge.mac, name: fridge.name))
+        }
+        persist()
+        pinnedKey = key
+        makeCurrent(key)
         beginConnecting()
     }
 
-    /// Disconnects and forgets the saved box.
-    public func forget() {
-        if let target { central.cancelConnection(target) }
-        stopScanning()
+    /// Picks a saved cooler by hand and connects to it. Ends the link to the one in use. The
+    /// choice is kept until the user picks another, or this cooler has been out of reach for
+    /// `pinReleaseDelay`.
+    public func switchTo(_ fridge: SavedFridge) {
+        guard let cooler = savedFridges.first(where: { $0.key == fridge.key }) else { return }
+        pinnedKey = cooler.key
+        if currentKey == cooler.key {
+            // Already the one in use: only the choice is new.
+            if connected == nil { restartPinTimer() }
+            return
+        }
+        releaseAll(except: cooler.id)
+        endReconnectScan()
         resetLink()
+        makeCurrent(cooler.key)
+        beginConnecting()
+    }
+
+    /// Gives a saved cooler a name of the user's choice. An empty name takes it away again.
+    public func rename(_ fridge: SavedFridge, to nickname: String) {
+        guard let index = savedFridges.firstIndex(where: { $0.key == fridge.key }) else { return }
+        let cleaned = SavedFridge.cleanedNickname(nickname)
+        guard savedFridges[index].nickname != cleaned else { return }
+        savedFridges[index].nickname = cleaned
+        persist()
+    }
+
+    /// Disconnects and forgets the cooler in use. The others stay saved.
+    public func forget() {
+        guard let current = savedFridge else { return }
+        forget(current)
+    }
+
+    /// Forgets one saved cooler. If it is the one in use, the link ends and the connection
+    /// goes on with another saved cooler, if there is one.
+    public func forget(_ fridge: SavedFridge) {
+        guard let index = savedFridges.firstIndex(where: { $0.key == fridge.key }) else { return }
+        let removed = savedFridges[index]
+        if pinnedKey == removed.key { pinnedKey = nil }
+        guard removed.key == currentKey else {
+            central.cancelConnection(removed.id)
+            attempts.remove(removed.id)
+            retryTimers.removeValue(forKey: removed.id)?.cancel()
+            failureCounts[removed.id] = nil
+            scanningFor.remove(removed.key)
+            savedFridges.remove(at: index)
+            persist()
+            if scanningFor.isEmpty { endReconnectScan() }
+            return
+        }
+
+        stopScanning()
+        releaseAll(except: nil)
+        resetLink()
+        savedFridges.remove(at: index)
+        persist()
         status = nil
         hasFreshStatus = false
         control = .unverified
@@ -296,9 +444,11 @@ public final class FridgeConnection {
         lastSideEffect = nil
         legacyModeCodes = false
         discovered = []
-        savedFridge = nil
-        for key in [Key.id, Key.mac, Key.name, Key.verifiedMac] {
-            defaults.removeObject(forKey: key)
+        pinnedKey = nil
+        if let next = Self.preferred(in: savedFridges) {
+            makeCurrent(next.key)
+        } else {
+            currentKey = nil
         }
         apply(central.state)
     }
@@ -469,8 +619,11 @@ public final class FridgeConnection {
     private func markVerified() {
         control = .verified
         readOnlyReason = nil
-        if let mac = savedFridge?.mac {
-            defaults.set(Self.hex(mac), forKey: Key.verifiedMac)
+        if let key = currentKey, let index = savedFridges.firstIndex(where: { $0.key == key }),
+            !savedFridges[index].isControlVerified
+        {
+            savedFridges[index].isControlVerified = true
+            persist()
         }
     }
 
@@ -516,12 +669,12 @@ public final class FridgeConnection {
     private func apply(_ radio: CentralState) {
         switch radio {
         case .poweredOn:
-            for peripheral in restoredToCancel where peripheral != savedFridge?.id {
+            for peripheral in restoredToCancel where !savedFridges.contains(where: { $0.id == peripheral }) {
                 central.cancelConnection(peripheral)
             }
             restoredToCancel = []
             if userScan { central.startScan() }
-            if savedFridge != nil {
+            if !savedFridges.isEmpty {
                 beginConnecting()
             } else {
                 state = userScan ? .scanning : .idle
@@ -544,7 +697,7 @@ public final class FridgeConnection {
             case .bluetoothOff, .unauthorized, .disconnected:
                 break
             default:
-                state = savedFridge != nil ? .disconnected(since: clock.now) : (userScan ? .scanning : .idle)
+                state = !savedFridges.isEmpty ? .disconnected(since: clock.now) : (userScan ? .scanning : .idle)
             }
         case .unknown:
             break
@@ -554,46 +707,122 @@ public final class FridgeConnection {
     private func radioLost() {
         resolvePending(false)
         connected = nil
+        attempts = []
         hasFreshStatus = false
-        reconnectScan = false
+        scanningFor = []
         connectTimer?.cancel()
-        retryTimer?.cancel()
+        cancelRetries()
+        fallbackTimer?.cancel()
+        pinTimer?.cancel()
         pollTimer?.cancel()
     }
 
-    /// Starts a fresh attempt for the saved box, showing `.busy` if it takes too long.
+    /// The saved coolers in the order they are tried: the picked one alone, or all of them with
+    /// the one used last first.
+    private func candidates() -> [SavedFridge] {
+        if let pinnedKey, let pinned = savedFridges.first(where: { $0.key == pinnedKey }) {
+            return [pinned]
+        }
+        return Self.ordered(savedFridges)
+    }
+
+    /// The saved coolers, the one used last first. Coolers never used keep their order.
+    private static func ordered(_ fridges: [SavedFridge]) -> [SavedFridge] {
+        fridges.enumerated().sorted { lhs, rhs in
+            switch (lhs.element.lastUsed, rhs.element.lastUsed) {
+            case let (a?, b?) where a != b: return a > b
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return lhs.offset < rhs.offset
+            }
+        }.map(\.element)
+    }
+
+    private static func preferred(in fridges: [SavedFridge]) -> SavedFridge? {
+        ordered(fridges).first
+    }
+
+    /// Starts a fresh attempt for the saved coolers, showing `.busy` if it takes too long.
     private func beginConnecting() {
-        guard central.state == .poweredOn, let saved = savedFridge else { return }
+        guard central.state == .poweredOn, !savedFridges.isEmpty else { return }
         state = .connecting
-        failureCount = 0
+        failureCounts = [:]
         connectTimer?.cancel()
         connectTimer = clock.schedule(after: Self.connectTimeout) { [weak self] in
             guard let self, self.state == .connecting else { return }
             self.state = .busy
         }
-        if central.retrieve(saved.id) {
-            issueConnect(saved.id)
+        restartPinTimer()
+        openCandidates()
+    }
+
+    /// Opens the connection to the cooler to try first now, and to the others if it has not
+    /// answered after `fallbackDelay`.
+    private func openCandidates() {
+        fallbackTimer?.cancel()
+        fallbackTimer = nil
+        let list = candidates()
+        guard let first = list.first else { return }
+        // The cooler to try first is the one in use, unless the user's pick decides.
+        if currentKey != first.key, connected == nil { makeCurrent(first.key) }
+        open(first)
+        if list.count > 1 { scheduleFallback() }
+    }
+
+    /// Opens the connection to the other candidates if nothing has connected by then.
+    private func scheduleFallback() {
+        fallbackTimer?.cancel()
+        fallbackTimer = clock.schedule(after: Self.fallbackDelay) { [weak self] in
+            guard let self, self.connected == nil, self.central.state == .poweredOn else { return }
+            self.fallbackTimer = nil
+            for cooler in self.candidates() { self.open(cooler) }
+        }
+    }
+
+    /// Connects to `cooler` if the system knows it, otherwise looks for it by name.
+    private func open(_ cooler: SavedFridge) {
+        guard !attempts.contains(cooler.id), !scanningFor.contains(cooler.key) else { return }
+        if central.retrieve(cooler.id) {
+            issueConnect(cooler.id)
         } else {
             // Not known to the system (any more): find it by name.
-            target = nil
-            reconnectScan = true
+            scanningFor.insert(cooler.key)
             central.startScan()
         }
     }
 
     private func issueConnect(_ peripheral: UUID) {
-        target = peripheral
+        attempts.insert(peripheral)
         central.connect(peripheral)
     }
 
     /// Tries `peripheral` again after a delay that grows with each failure.
     private func scheduleRetry(_ peripheral: UUID) {
-        let delay = min(Self.retryDelay * Double(1 << min(failureCount, 5)), Self.maxRetryDelay)
-        failureCount += 1
-        retryTimer?.cancel()
-        retryTimer = clock.schedule(after: delay) { [weak self] in
-            guard let self, self.target == peripheral, self.connected == nil else { return }
+        let failures = failureCounts[peripheral, default: 0]
+        let delay = min(Self.retryDelay * Double(1 << min(failures, 5)), Self.maxRetryDelay)
+        failureCounts[peripheral] = failures + 1
+        retryTimers[peripheral]?.cancel()
+        retryTimers[peripheral] = clock.schedule(after: delay) { [weak self] in
+            guard let self, self.attempts.contains(peripheral), self.connected == nil else { return }
             self.central.connect(peripheral)
+        }
+    }
+
+    private func cancelRetries() {
+        for timer in retryTimers.values { timer.cancel() }
+        retryTimers = [:]
+    }
+
+    /// A cooler the user picked that stays out of reach is let go after a while.
+    private func restartPinTimer() {
+        pinTimer?.cancel()
+        pinTimer = nil
+        guard pinnedKey != nil, savedFridges.count > 1, connected == nil, central.state == .poweredOn else { return }
+        pinTimer = clock.schedule(after: Self.pinReleaseDelay) { [weak self] in
+            guard let self, self.connected == nil, self.pinnedKey != nil else { return }
+            self.pinTimer = nil
+            self.pinnedKey = nil
+            for cooler in self.candidates() { self.open(cooler) }
         }
     }
 
@@ -607,42 +836,87 @@ public final class FridgeConnection {
     }
 
     private func stopScanning() {
-        if userScan || reconnectScan { central.stopScan() }
+        if userScan || !scanningFor.isEmpty { central.stopScan() }
         userScan = false
-        reconnectScan = false
+        scanningFor = []
+    }
+
+    /// Ends the scan for coolers that could not be retrieved, unless the user's scan needs it.
+    private func endReconnectScan() {
+        guard !scanningFor.isEmpty else { return }
+        scanningFor = []
+        if !userScan { central.stopScan() }
     }
 
     private func resetLink() {
         resolvePending(false)
-        target = nil
+        attempts = []
         connected = nil
         hasFreshStatus = false
         connectTimer?.cancel()
-        retryTimer?.cancel()
+        cancelRetries()
+        fallbackTimer?.cancel()
+        fallbackTimer = nil
+        pinTimer?.cancel()
+        pinTimer = nil
         pollTimer?.cancel()
     }
 
-    private func save(_ fridge: SavedFridge) {
-        savedFridge = fridge
-        defaults.set(fridge.id.uuidString, forKey: Key.id)
-        defaults.set(Self.hex(fridge.mac), forKey: Key.mac)
-        defaults.set(fridge.name, forKey: Key.name)
+    /// Cancels the connection to every saved cooler except `keep`.
+    private func releaseAll(except keep: UUID?) {
+        var ids = Set(attempts)
+        if let connected { ids.insert(connected) }
+        for fridge in savedFridges { ids.insert(fridge.id) }
+        for id in ids where id != keep { central.cancelConnection(id) }
     }
 
-    private static func loadFridge(from defaults: UserDefaults) -> SavedFridge? {
+    /// Makes `key` the cooler in use. What was known about the one before no longer applies.
+    private func makeCurrent(_ key: String) {
+        guard let cooler = savedFridges.first(where: { $0.key == key }) else { return }
+        // The first cooler to be used since launch, or since none was saved, is not a switch.
+        let changed = currentKey != nil && currentKey != key
+        currentKey = key
+        status = nil
+        hasFreshStatus = false
+        isPollingStatus = false
+        legacyModeCodes = false
+        lastSideEffect = nil
+        // Control proven for this address stays proven; another address starts over.
+        control = cooler.isControlVerified ? .verified : .unverified
+        readOnlyReason = nil
+        if changed { record(.event, [], note: "now using another cooler") }
+    }
+
+    private func persist() {
+        let stored = savedFridges.map(StoredFridge.init)
+        if let data = try? JSONEncoder().encode(stored) {
+            defaults.set(data, forKey: Key.list)
+        }
+    }
+
+    /// The saved coolers. The single cooler of earlier versions moves into the list, with
+    /// what was known about its control, and its old keys are removed.
+    private static func loadFridges(from defaults: UserDefaults) -> [SavedFridge] {
+        if let data = defaults.data(forKey: Key.list) {
+            let stored = (try? JSONDecoder().decode([StoredFridge].self, from: data)) ?? []
+            var seen: Set<String> = []
+            return stored.compactMap(\.fridge).filter { seen.insert($0.key).inserted }
+        }
         guard
             let id = defaults.string(forKey: Key.id).flatMap(UUID.init(uuidString:)),
             let macHex = defaults.string(forKey: Key.mac),
             let mac = MacAddress(advertisedName: MacAddress.namePrefix + macHex),
             let name = defaults.string(forKey: Key.name)
-        else { return nil }
-        return SavedFridge(id: id, mac: mac, name: name)
-    }
-
-    /// Twelve upper-case hex digits.
-    private static func hex(_ mac: MacAddress) -> String {
-        let digits = Array("0123456789ABCDEF")
-        return String(mac.bytes.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 0x0F)]] })
+        else { return [] }
+        let fridge = SavedFridge(
+            id: id, mac: mac, name: name,
+            isControlVerified: defaults.string(forKey: Key.verifiedMac) == SavedFridge.key(for: mac)
+        )
+        if let data = try? JSONEncoder().encode([StoredFridge(fridge)]) {
+            defaults.set(data, forKey: Key.list)
+            for key in [Key.id, Key.mac, Key.name, Key.verifiedMac] { defaults.removeObject(forKey: key) }
+        }
+        return [fridge]
     }
 
     // MARK: Central events
@@ -652,7 +926,7 @@ public final class FridgeConnection {
     }
 
     fileprivate func handleRestore(_ peripherals: [UUID]) {
-        restoredToCancel = peripherals.filter { $0 != savedFridge?.id }
+        restoredToCancel = peripherals.filter { peripheral in !savedFridges.contains { $0.id == peripheral } }
     }
 
     fileprivate func handleDiscovery(_ advertisement: Advertisement) {
@@ -668,17 +942,45 @@ public final class FridgeConnection {
             discovered.append(fridge)
         }
 
-        guard reconnectScan, let saved = savedFridge, fridge.id == saved.id || fridge.mac == saved.mac else { return }
-        reconnectScan = false
-        if !userScan { central.stopScan() }
+        let key = SavedFridge.key(for: mac)
+        guard scanningFor.contains(key), let index = savedFridges.firstIndex(where: { $0.key == key }) else { return }
+        scanningFor.remove(key)
+        if scanningFor.isEmpty, !userScan { central.stopScan() }
+        let saved = savedFridges[index]
         if fridge.id != saved.id {
-            save(SavedFridge(id: fridge.id, mac: saved.mac, name: saved.name))
+            // The cooler shows up under a new identifier; the address in its name is the same.
+            savedFridges[index] = SavedFridge(
+                id: fridge.id, mac: saved.mac, name: saved.name,
+                nickname: saved.nickname, lastUsed: saved.lastUsed, isControlVerified: saved.isControlVerified
+            )
+            persist()
         }
         issueConnect(fridge.id)
     }
 
     fileprivate func handleConnect(_ peripheral: UUID) {
-        guard peripheral == target else { return }
+        guard attempts.contains(peripheral) else { return }
+        if let other = connected, other != peripheral {
+            // Another cooler answered first: this one is let go.
+            attempts.remove(peripheral)
+            central.cancelConnection(peripheral)
+            return
+        }
+        guard let index = savedFridges.firstIndex(where: { $0.id == peripheral }) else { return }
+        // The cooler that answers is the one in use, and the one used last from now on.
+        let cooler = savedFridges[index]
+        if currentKey != cooler.key { makeCurrent(cooler.key) }
+        savedFridges[index].lastUsed = clock.now
+        persist()
+        releaseAll(except: peripheral)
+        attempts = [peripheral]
+        endReconnectScan()
+        fallbackTimer?.cancel()
+        fallbackTimer = nil
+        pinTimer?.cancel()
+        pinTimer = nil
+        cancelRetries()
+
         connected = peripheral
         linkGeneration += 1
         hasFreshStatus = false
@@ -689,16 +991,14 @@ public final class FridgeConnection {
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()
-        retryTimer?.cancel()
         pollTimer?.cancel()
-        failureCount = 0
+        failureCounts = [:]
         state = .connected
         if !central.canWrite(peripheral) {
             markNoCommandCharacteristic()
         } else if readOnlyReason == .noCommandCharacteristic {
             // The characteristic is back (for example after a firmware change).
-            let verified = savedFridge.map { defaults.string(forKey: Key.verifiedMac) == Self.hex($0.mac) } ?? false
-            control = verified ? .verified : .unverified
+            control = savedFridge?.isControlVerified == true ? .verified : .unverified
             readOnlyReason = nil
         }
         central.readStatus(peripheral)
@@ -706,12 +1006,12 @@ public final class FridgeConnection {
     }
 
     fileprivate func handleFailure(_ peripheral: UUID) {
-        guard peripheral == target else { return }
+        guard attempts.contains(peripheral) else { return }
         scheduleRetry(peripheral)
     }
 
     fileprivate func handleDisconnect(_ peripheral: UUID) {
-        guard peripheral == target else { return }
+        guard attempts.contains(peripheral) else { return }
         let wasConnected = connected == peripheral
         connected = nil
         hasFreshStatus = false
@@ -721,6 +1021,9 @@ public final class FridgeConnection {
             state = .disconnected(since: clock.now)
             // Keep a connection attempt open so the box reconnects as soon as it is back.
             central.connect(peripheral)
+            // With other coolers saved, they are tried too if this one does not come back soon.
+            if candidates().count > 1 { scheduleFallback() }
+            restartPinTimer()
         } else {
             // Dropped before it was ready (for example discovery failed): back off.
             scheduleRetry(peripheral)
