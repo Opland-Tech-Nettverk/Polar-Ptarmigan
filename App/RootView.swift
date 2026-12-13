@@ -10,6 +10,9 @@ struct RootView: View {
     @Environment(FridgeConnection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @State private var path: [Route] = []
+    /// The question about a new cooler's name, and the answer so far.
+    @State private var namePrompt: NamePrompt?
+    @State private var nameDraft = ""
 
     init(services: AppServices) {
         self.services = services
@@ -26,7 +29,7 @@ struct RootView: View {
         ZStack {
             PtBackdrop()
             if connection.savedFridge == nil {
-                ConnectView()
+                ConnectView(onChosen: askForName)
             } else {
                 NavigationStack(path: $path) {
                     MainScreen(
@@ -54,7 +57,10 @@ struct RootView: View {
                         case .diagnostics:
                             DiagnosticsView(connection: connection)
                         case .addCooler:
-                            ConnectView(isAdding: true, onChosen: { path = [] })
+                            ConnectView(isAdding: true, onChosen: { key in
+                                path = []
+                                askForName(key)
+                            })
                                 .background { PtBackdrop() }
                                 .navigationBarTitleDisplayMode(.inline)
                         }
@@ -72,7 +78,38 @@ struct RootView: View {
             guard connection.savedFridge != nil, scenePhase == .active else { return }
             await services.alerts.requestAuthorizationIfWanted()
         }
+        .alert(
+            Text("Gi kjøleboksen et navn", tableName: "Coolers"),
+            isPresented: Binding(get: { namePrompt != nil }, set: { if !$0 { namePrompt = nil } }),
+            presenting: namePrompt
+        ) { prompt in
+            TextField(text: $nameDraft) {
+                Text("Navn", tableName: "Coolers")
+            }
+            Button(role: .cancel) {} label: {
+                Text("Hopp over", tableName: "Coolers")
+            }
+            Button {
+                if let cooler = connection.savedFridges.first(where: { $0.key == prompt.key }) {
+                    connection.rename(cooler, to: nameDraft)
+                }
+            } label: {
+                Text("Lagre", tableName: "Coolers")
+            }
+        } message: { _ in
+            Text(
+                "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Du kan endre det senere i Innstillinger.",
+                tableName: "Coolers"
+            )
+        }
         .preferredColorScheme(.dark)
+    }
+
+    /// Right after a cooler was chosen: ask what to call it. The question can be skipped.
+    private func askForName(_ key: String) {
+        guard let prompt = CoolerNaming.prompt(afterAdding: key, in: connection.savedFridges) else { return }
+        nameDraft = prompt.suggestion
+        namePrompt = prompt
     }
 }
 

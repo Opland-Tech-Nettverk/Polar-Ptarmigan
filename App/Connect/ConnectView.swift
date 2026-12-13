@@ -11,15 +11,15 @@ import UIKit
 /// left out of the list, and what the connection to the one in use is doing is not shown.
 struct ConnectView: View {
     let isAdding: Bool
-    /// Called after the user has chosen a cooler.
-    let onChosen: () -> Void
+    /// Called after the user has chosen a cooler, with its address key.
+    let onChosen: (String) -> Void
 
     @Environment(FridgeConnection.self) private var connection
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var smoother = RSSISmoother()
 
-    init(isAdding: Bool = false, onChosen: @escaping () -> Void = {}) {
+    init(isAdding: Bool = false, onChosen: @escaping (String) -> Void = { _ in }) {
         self.isAdding = isAdding
         self.onChosen = onChosen
     }
@@ -30,7 +30,7 @@ struct ConnectView: View {
             fridges: smoothedFridges,
             onChoose: {
                 connection.choose($0)
-                onChosen()
+                onChosen(SavedFridge.key(for: $0.mac))
             },
             onRescan: { connection.startScan() },
             onOpenSettings: {

@@ -601,3 +601,98 @@ private final class Harness {
         #expect(h.connection.state == .connected)
     }
 }
+
+// MARK: Taking over after a drop
+
+@MainActor
+@Suite struct AutomaticTakeoverTests {
+    /// Connected to B (the one used last), then B drops and A answers on its own.
+    private func takenOverByA() -> Harness {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idB)
+        h.central.disconnect(idB)
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(idA)
+        return h
+    }
+
+    @Test func aTakeoverOnItsOwnIsNotADeliberateSwitch() {
+        let h = takenOverByA()
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+        #expect(!h.connection.lastSwitchWasDeliberate)
+    }
+
+    @Test func aSwitchByHandIsDeliberate() {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idB)
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
+        #expect(h.connection.lastSwitchWasDeliberate)
+    }
+
+    @Test func theCoolerThatDroppedIsKeptOpenAndNoticedWhenItAnswers() {
+        let h = takenOverByA()
+        #expect(!h.central.events.contains(.cancel(idB)))
+        #expect(h.connection.returnCount == 0)
+
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 1)
+        #expect(h.connection.lastReturnedKey == hexB)
+        // It is let go again: the other one stays in use, with no back and forth.
+        #expect(h.central.events.contains(.cancel(idB)))
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+        #expect(h.connection.state == .connected)
+
+        // It is noticed once.
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 1)
+    }
+
+    @Test func aSwitchByHandEndsTheWatch() {
+        let h = takenOverByA()
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameB) }!)
+        h.central.becomeReady(idB)
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
+        h.central.becomeReady(idA)
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 0)
+    }
+
+    @Test func forgettingTheWatchedCoolerEndsTheWatch() {
+        let h = takenOverByA()
+        h.connection.forget(h.connection.savedFridges.first { $0.mac == mac(nameB) }!)
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 0)
+        #expect(h.connection.savedFridges.map(\.mac) == [mac(nameA)])
+    }
+
+    @Test func aCoolerThatNeverConnectedIsNotWatched() {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.setState(.poweredOn)
+        // B never answers; A does, after the short wait.
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(idA)
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 0)
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+    }
+
+    @Test func theCoolerThatDroppedTakesOverAgainWhenTheOtherOneIsGone() {
+        let h = takenOverByA()
+        h.central.disconnect(idA)
+        h.central.becomeReady(idB)
+        #expect(h.connection.savedFridge?.mac == mac(nameB))
+        #expect(h.connection.state == .connected)
+        #expect(h.connection.returnCount == 0)
+    }
+
+    @Test func aRadioRestartEndsTheWatch() {
+        let h = takenOverByA()
+        h.central.setState(.poweredOff)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idA)
+        h.central.becomeReady(idB)
+        #expect(h.connection.returnCount == 0)
+    }
+}

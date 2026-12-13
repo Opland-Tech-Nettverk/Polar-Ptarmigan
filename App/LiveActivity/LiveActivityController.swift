@@ -32,8 +32,13 @@ final class LiveActivityController {
     @ObservationIgnored private let isForeground: @MainActor () -> Bool
     @ObservationIgnored private var planner = CoolingPlanner()
     @ObservationIgnored private var lastSequence: Int
-    /// The cooler the activity follows, by address key. Another cooler ends the activity.
+    /// The cooler in use at the last look, by address key.
     @ObservationIgnored private var lastCoolerKey: String?
+    /// The cooler the running activity belongs to. Another cooler taking over ends the activity,
+    /// except when the link to this one was already down and the app took up the other cooler on
+    /// its own: then the card waits out the five minutes for its own cooler and is not fed by
+    /// the other one.
+    @ObservationIgnored private var cardKey: String?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var ticker: Task<Void, Never>?
 
@@ -73,6 +78,7 @@ final class LiveActivityController {
                 host.end(content, dismissal: .immediate)
             }
         }
+        if planner.isActive { cardKey = lastCoolerKey }
         syncLink()
         updateTicker()
         track()
@@ -84,6 +90,8 @@ final class LiveActivityController {
         // A running activity follows the connection on its own; the status that confirmed this
         // change is taken there. Only a new one has to be started from here.
         guard !planner.isActive, let status = connection.status, connection.state == .connected else { return }
+        let key = connection.savedFridge?.key
+        defer { if planner.isActive { cardKey = key } }
         perform(planner.userChangedSetting(
             StatusReading(status),
             enabled: isEnabled,
@@ -121,10 +129,18 @@ final class LiveActivityController {
             return
         }
         if cooler.key != lastCoolerKey {
-            // Another cooler is in use, by the user's choice or because it is the one nearby:
-            // the card for the one before has nothing more to follow.
             lastCoolerKey = cooler.key
-            perform(planner.stop())
+            if planner.isActive, cooler.key != cardKey {
+                // The user's own switch ends the card of the one before. So does a takeover on the
+                // app's own account when the card's cooler was still connected; if it had dropped,
+                // its card waits for the five minutes, as the connection-lost alert does.
+                let waiting = !connection.lastSwitchWasDeliberate && planner.session?.downSince != nil
+                if !waiting { perform(planner.stop()) }
+            }
+        }
+        guard isFollowing(cooler.key) else {
+            lastSequence = connection.statusSequence
+            return
         }
         syncLink()
         guard connection.statusSequence != lastSequence else { return }
@@ -176,6 +192,7 @@ final class LiveActivityController {
         case .end(let content, let dismissal):
             host.end(content, dismissal: dismissal)
         }
+        if !planner.isActive { cardKey = nil }
         updateTicker()
     }
 
@@ -196,8 +213,13 @@ final class LiveActivityController {
         }
     }
 
-    private func tick() {
-        syncLink()
+    /// The card is fed by the cooler it belongs to, and by no other.
+    private func isFollowing(_ key: String) -> Bool {
+        !planner.isActive || cardKey == nil || cardKey == key
+    }
+
+    func tick() {
+        if let key = connection.savedFridge?.key, isFollowing(key) { syncLink() }
         perform(planner.tick(now: now()))
     }
 }

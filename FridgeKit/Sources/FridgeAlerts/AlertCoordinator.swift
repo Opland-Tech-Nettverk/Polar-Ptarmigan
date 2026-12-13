@@ -31,11 +31,18 @@ import Observation
 /// absolute time (the drop plus five minutes). It is withdrawn, delivered or pending, every
 /// time the box is connected again, also after a relaunch.
 ///
-/// Forgetting the box, choosing another one, or a change of the cooler in use (the user
-/// switches by hand, or another saved cooler answers first) starts the engine over and
-/// withdraws a scheduled connection-lost notification: that is not a lost connection. The
-/// coordinator follows the cooler `FridgeConnection` reports as `savedFridge`, whatever
-/// number of coolers are saved. Neither is the
+/// Forgetting the box, or choosing or switching to another one by hand, starts the engine
+/// over and withdraws a scheduled connection-lost notification: that is not a lost
+/// connection. The coordinator follows the cooler `FridgeConnection` reports as
+/// `savedFridge`, whatever number of coolers are saved.
+///
+/// When the connection takes up another saved cooler on its own after the one in use dropped
+/// (`lastSwitchWasDeliberate` is false), a real loss is not swallowed: if the cooler that
+/// dropped was cooling, its connection-lost notification stays scheduled for the same moment
+/// (the drop plus five minutes) while the engine starts over for the new cooler. The
+/// notification is withdrawn if the cooler that dropped answers again (`returnCount`) or
+/// becomes the one in use again, or if it is forgotten, switched away from by hand, or
+/// Bluetooth is turned off. Neither is the
 /// user turning Bluetooth off or revoking its permission: the engine is paused meanwhile
 /// (nothing is raised), and a pause longer than five minutes restarts the too-warm stretch.
 @MainActor
@@ -79,6 +86,10 @@ public final class AlertCoordinator {
     @ObservationIgnored private var lastTarget: Int?
     /// The link is down and the engine has been told.
     @ObservationIgnored private var linkDown = false
+    /// A cooler that was lost while cooling and replaced on its own by another one. Its
+    /// connection-lost notification is still scheduled.
+    @ObservationIgnored private var lostBox: MacAddress?
+    @ObservationIgnored private var lastReturnCount: Int
 
     public init(
         connection: FridgeConnection,
@@ -96,6 +107,7 @@ public final class AlertCoordinator {
         self.lastState = connection.state
         self.lastBox = connection.savedFridge?.mac
         self.lastSequence = connection.statusSequence
+        self.lastReturnCount = connection.returnCount
     }
 
     /// Asks for notification permission, if the user wants any alert, has not been asked yet
@@ -116,6 +128,7 @@ public final class AlertCoordinator {
         lastState = connection.state
         lastBox = connection.savedFridge?.mac
         lastSequence = connection.statusSequence
+        lastReturnCount = connection.returnCount
         lastTarget = connection.status?.targetC
         // A notification left by an earlier run is moot if the box is already back.
         if connection.state == .connected { notifier.cancelConnectionLost() }
@@ -133,6 +146,8 @@ public final class AlertCoordinator {
             _ = connection.statusSequence
             _ = connection.hasFreshStatus
             _ = connection.savedFridge
+            _ = connection.savedFridges
+            _ = connection.returnCount
         } onChange: { [weak self] in
             // Runs before the change has landed; look at it on the next turn.
             Task { @MainActor in
@@ -146,21 +161,57 @@ public final class AlertCoordinator {
         let now = clock.now
         var boxChanged = false
         if connection.savedFridge?.mac != lastBox {
+            let previous = lastBox
             lastBox = connection.savedFridge?.mac
             boxChanged = true
-            boxWasReplaced()
+            boxWasReplaced(previous: previous)
         }
+        watchTheLostBox()
         handleState(connection.state, at: now, boxChanged: boxChanged)
         handleStatus(at: clock.now)
         updateTimer()
     }
 
-    /// The box was forgotten or another one chosen. Nothing known about the old one applies.
-    private func boxWasReplaced() {
+    /// The cooler in use changed. Nothing known about the old one applies to the new one.
+    ///
+    /// By the user's hand (or by forgetting), that ends the matter. On the connection's own
+    /// account, after the old one dropped while cooling, the loss still counts: the scheduled
+    /// notification stays.
+    private func boxWasReplaced(previous: MacAddress?) {
+        let newBox = connection.savedFridge?.mac
+        let deliberate = connection.lastSwitchWasDeliberate || newBox == nil
+        let lostNow = !deliberate && linkDown && engine.connectionLostDeadline != nil
         engine.reset()
         linkDown = false
         lastTarget = nil
-        notifier.cancelConnectionLost()
+        if deliberate {
+            lostBox = nil
+            notifier.cancelConnectionLost()
+        } else if lostNow {
+            lostBox = previous
+        } else if lostBox != nil, lostBox == newBox {
+            // The cooler that was lost is the one in use again.
+            lostBox = nil
+            notifier.cancelConnectionLost()
+        } else if lostBox == nil {
+            notifier.cancelConnectionLost()
+        }
+    }
+
+    /// Withdraws the notification of a lost cooler that answers again or is forgotten.
+    private func watchTheLostBox() {
+        guard let lost = lostBox else {
+            lastReturnCount = connection.returnCount
+            return
+        }
+        let returned = connection.returnCount != lastReturnCount
+            && connection.lastReturnedKey == SavedFridge.key(for: lost)
+        lastReturnCount = connection.returnCount
+        let forgotten = !connection.savedFridges.contains { $0.mac == lost }
+        if returned || forgotten {
+            lostBox = nil
+            notifier.cancelConnectionLost()
+        }
     }
 
     private func handleState(_ state: ConnectionState, at now: Date, boxChanged: Bool) {
@@ -174,8 +225,14 @@ public final class AlertCoordinator {
                 engine.reconnected(at: now)
             }
             // Whatever was scheduled for a drop is moot now. This also covers a notification
-            // left by an earlier run of the app, which this run knows nothing about.
-            if wasDown || lastState != .connected { notifier.cancelConnectionLost() }
+            // left by an earlier run of the app, which this run knows nothing about. Not the
+            // one for a cooler that was lost and replaced: that one is its own matter.
+            if wasDown {
+                lostBox = nil
+                notifier.cancelConnectionLost()
+            } else if lastState != .connected, lostBox == nil {
+                notifier.cancelConnectionLost()
+            }
             return
         }
         // The user turning Bluetooth off, or taking its permission away, is not the box
@@ -184,6 +241,10 @@ public final class AlertCoordinator {
         // for a long gap, so that stretch restarts if the radio stays off for more than five
         // minutes.
         if state == .bluetoothOff || state == .unauthorized {
+            if lostBox != nil {
+                lostBox = nil
+                notifier.cancelConnectionLost()
+            }
             if linkDown {
                 linkDown = false
                 engine.reconnected(at: now)

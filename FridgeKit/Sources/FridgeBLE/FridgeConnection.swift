@@ -238,6 +238,13 @@ public final class FridgeConnection {
     public private(set) var savedFridges: [SavedFridge] = []
     /// The address key of the cooler in use. `nil` only while no cooler is saved.
     private var currentKey: String?
+    /// The change of the cooler in use that came last was the user's own (a pick, adding a
+    /// cooler, or forgetting the one in use) and not the app taking up whichever cooler answered.
+    public private(set) var lastSwitchWasDeliberate = false
+    /// Counts the times a cooler that dropped, and was then replaced by another one on its own,
+    /// answered again while the other one was connected. `lastReturnedKey` says which.
+    public private(set) var returnCount = 0
+    public private(set) var lastReturnedKey: String?
     /// The cooler in use: the connected one, or the one tried first. `nil` while none is saved.
     public var savedFridge: SavedFridge? {
         guard let currentKey else { return nil }
@@ -268,6 +275,9 @@ public final class FridgeConnection {
     /// The cooler the user picked by hand, by address key. It is kept until the user picks
     /// another or it has been out of reach for `pinReleaseDelay`.
     @ObservationIgnored private var pinnedKey: String?
+    /// A cooler that dropped and was replaced by another one on its own. Its connection attempt
+    /// stays open while the other one is connected, so that it is noticed if it comes back.
+    @ObservationIgnored private var watchedKey: String?
     /// The user asked for a scan (the connect screen).
     @ObservationIgnored private var userScan = false
     /// Scanning because saved coolers could not be retrieved by identifier: the address keys
@@ -377,7 +387,7 @@ public final class FridgeConnection {
         }
         persist()
         pinnedKey = key
-        makeCurrent(key)
+        makeCurrent(key, deliberate: true)
         beginConnecting()
     }
 
@@ -395,7 +405,7 @@ public final class FridgeConnection {
         releaseAll(except: cooler.id)
         endReconnectScan()
         resetLink()
-        makeCurrent(cooler.key)
+        makeCurrent(cooler.key, deliberate: true)
         beginConnecting()
     }
 
@@ -426,6 +436,7 @@ public final class FridgeConnection {
             retryTimers.removeValue(forKey: removed.id)?.cancel()
             failureCounts[removed.id] = nil
             scanningFor.remove(removed.key)
+            if watchedKey == removed.key { watchedKey = nil }
             savedFridges.remove(at: index)
             persist()
             if scanningFor.isEmpty { endReconnectScan() }
@@ -446,7 +457,7 @@ public final class FridgeConnection {
         discovered = []
         pinnedKey = nil
         if let next = Self.preferred(in: savedFridges) {
-            makeCurrent(next.key)
+            makeCurrent(next.key, deliberate: true)
         } else {
             currentKey = nil
         }
@@ -708,6 +719,7 @@ public final class FridgeConnection {
         resolvePending(false)
         connected = nil
         attempts = []
+        watchedKey = nil
         hasFreshStatus = false
         scanningFor = []
         connectTimer?.cancel()
@@ -764,7 +776,7 @@ public final class FridgeConnection {
         let list = candidates()
         guard let first = list.first else { return }
         // The cooler to try first is the one in use, unless the user's pick decides.
-        if currentKey != first.key, connected == nil { makeCurrent(first.key) }
+        if currentKey != first.key, connected == nil { makeCurrent(first.key, deliberate: false) }
         open(first)
         if list.count > 1 { scheduleFallback() }
     }
@@ -851,6 +863,7 @@ public final class FridgeConnection {
     private func resetLink() {
         resolvePending(false)
         attempts = []
+        watchedKey = nil
         connected = nil
         hasFreshStatus = false
         connectTimer?.cancel()
@@ -862,19 +875,34 @@ public final class FridgeConnection {
         pollTimer?.cancel()
     }
 
-    /// Cancels the connection to every saved cooler except `keep`.
+    /// Cancels the connection to every saved cooler except `keep` and the one that is watched.
     private func releaseAll(except keep: UUID?) {
         var ids = Set(attempts)
         if let connected { ids.insert(connected) }
         for fridge in savedFridges { ids.insert(fridge.id) }
-        for id in ids where id != keep { central.cancelConnection(id) }
+        let watched = watchedFridgeID
+        for id in ids where id != keep && id != watched { central.cancelConnection(id) }
+    }
+
+    private var watchedFridgeID: UUID? {
+        guard let watchedKey else { return nil }
+        return savedFridges.first { $0.key == watchedKey }?.id
     }
 
     /// Makes `key` the cooler in use. What was known about the one before no longer applies.
-    private func makeCurrent(_ key: String) {
+    /// A cooler that dropped and is replaced on the app's own account is watched from then on.
+    private func makeCurrent(_ key: String, deliberate: Bool) {
         guard let cooler = savedFridges.first(where: { $0.key == key }) else { return }
         // The first cooler to be used since launch, or since none was saved, is not a switch.
         let changed = currentKey != nil && currentKey != key
+        if changed {
+            lastSwitchWasDeliberate = deliberate
+            if deliberate {
+                watchedKey = nil
+            } else if case .disconnected = state {
+                watchedKey = currentKey
+            }
+        }
         currentKey = key
         status = nil
         hasFreshStatus = false
@@ -961,19 +989,28 @@ public final class FridgeConnection {
     fileprivate func handleConnect(_ peripheral: UUID) {
         guard attempts.contains(peripheral) else { return }
         if let other = connected, other != peripheral {
-            // Another cooler answered first: this one is let go.
+            // Another cooler answered first: this one is let go. If it is the one that dropped
+            // before the other took over, say that it is back.
             attempts.remove(peripheral)
             central.cancelConnection(peripheral)
+            if let key = savedFridges.first(where: { $0.id == peripheral })?.key, key == watchedKey {
+                watchedKey = nil
+                returnCount += 1
+                lastReturnedKey = key
+                record(.event, [], note: "a cooler that was lost answers again")
+            }
             return
         }
         guard let index = savedFridges.firstIndex(where: { $0.id == peripheral }) else { return }
         // The cooler that answers is the one in use, and the one used last from now on.
         let cooler = savedFridges[index]
-        if currentKey != cooler.key { makeCurrent(cooler.key) }
+        if cooler.key == watchedKey { watchedKey = nil }
+        if currentKey != cooler.key { makeCurrent(cooler.key, deliberate: false) }
         savedFridges[index].lastUsed = clock.now
         persist()
         releaseAll(except: peripheral)
         attempts = [peripheral]
+        if let watched = watchedFridgeID { attempts.insert(watched) }
         endReconnectScan()
         fallbackTimer?.cancel()
         fallbackTimer = nil

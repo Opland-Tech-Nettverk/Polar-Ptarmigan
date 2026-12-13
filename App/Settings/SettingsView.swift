@@ -104,8 +104,9 @@ struct SettingsView: View {
         }
         .alert(
             Text("Gi nytt navn", tableName: "Settings"),
-            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-        ) {
+            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
+            presenting: renaming
+        ) { cooler in
             TextField(text: $nameDraft) {
                 Text("Navn", tableName: "Settings")
             }
@@ -113,13 +114,11 @@ struct SettingsView: View {
                 Text("Avbryt", tableName: "Settings")
             }
             Button {
-                if let cooler = renaming, let saved = savedCooler(cooler.id) {
-                    connection.rename(saved, to: nameDraft)
-                }
+                if let saved = savedCooler(cooler.id) { connection.rename(saved, to: nameDraft) }
             } label: {
                 Text("Lagre", tableName: "Settings")
             }
-        } message: {
+        } message: { _ in
             Text(
                 "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake.",
                 tableName: "Settings"
