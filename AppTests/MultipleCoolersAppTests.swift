@@ -336,7 +336,8 @@ struct LiveActivityCoolerTests {
     }
 
     @Test func switchingByHandEndsTheCardOfTheCoolerBefore() async {
-        guard let (rig, _, host) = await start(nameTheFirst: "Cooler One") else { return }
+        guard let (rig, controller, host) = await start(nameTheFirst: "Cooler One") else { return }
+        defer { withExtendedLifetime(controller) {} }
         #expect(host.ended.isEmpty)
 
         rig.connection.switchTo(rig.cooler(keyTwo))
@@ -352,21 +353,24 @@ struct LiveActivityCoolerTests {
     }
 
     @Test func forgettingTheCoolerInUseEndsItsCardToo() async {
-        guard let (rig, _, host) = await start(nameTheFirst: "Cooler One") else { return }
+        guard let (rig, controller, host) = await start(nameTheFirst: "Cooler One") else { return }
+        defer { withExtendedLifetime(controller) {} }
         rig.connection.forget(rig.cooler(keyOne))
         await settle()
         #expect(host.ended == [.immediate])
     }
 
     @Test func forgettingTheOtherCoolerLeavesTheCardAlone() async {
-        guard let (rig, _, host) = await start(nameTheFirst: "Cooler One") else { return }
+        guard let (rig, controller, host) = await start(nameTheFirst: "Cooler One") else { return }
+        defer { withExtendedLifetime(controller) {} }
         rig.connection.forget(rig.cooler(keyTwo))
         await settle()
         #expect(host.ended.isEmpty)
     }
 
     @Test func renamingTheCoolerLeavesTheCardAlone() async {
-        guard let (rig, _, host) = await start(nameTheFirst: "Cooler One") else { return }
+        guard let (rig, controller, host) = await start(nameTheFirst: "Cooler One") else { return }
+        defer { withExtendedLifetime(controller) {} }
         rig.connection.rename(rig.cooler(keyOne), to: "Back Seat")
         await settle()
         #expect(host.ended.isEmpty)
