@@ -238,6 +238,8 @@ struct MainContent: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ConnectionBadge(link: state.link)
+                    // One line while it fits; if not, the other layout in `header` takes over.
+                    .fixedSize(horizontal: true, vertical: false)
                 settingsButton
             }
         }
