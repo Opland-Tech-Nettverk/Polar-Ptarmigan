@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [feat/screenshots] # TEMPORARY
 
 permissions:
   contents: read
