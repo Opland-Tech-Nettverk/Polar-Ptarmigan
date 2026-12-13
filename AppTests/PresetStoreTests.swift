@@ -16,8 +16,28 @@ struct PresetStoreTests {
 
         let store = PresetStore(defaults: defaults)
 
-        #expect(store.presets.map(\.name) == ["Drikke", "Kjøl", "Frys"])
+        // The names follow the language the app runs in, so compare with the catalog, not a literal.
+        #expect(store.presets.map(\.name) == [
+            String(localized: "Drikke", table: "Main"),
+            String(localized: "Kjøl", table: "Main"),
+            String(localized: "Frys", table: "Main"),
+        ])
         #expect(store.presets.map(\.targetC) == [6, 2, -18])
+    }
+
+    @Test func aStoredNorwegianListLoadsUnchanged() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let saved = [
+            Preset(id: UUID(), name: "Drikke", targetC: 6),
+            Preset(id: UUID(), name: "Kjøl", targetC: 2),
+            Preset(id: UUID(), name: "Frys", targetC: -18),
+        ]
+        defaults.set(try JSONEncoder().encode(saved), forKey: PresetStore.defaultsKey)
+
+        let store = PresetStore(defaults: defaults)
+
+        #expect(store.presets == saved)
     }
 
     @Test func changesSurviveANewInstance() {

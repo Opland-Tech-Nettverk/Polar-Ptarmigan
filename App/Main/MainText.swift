@@ -13,9 +13,11 @@ func sharedText(_ value: String.LocalizationValue) -> LocalizedStringResource {
     LocalizedStringResource(value)
 }
 
-/// "1 grad", "3 grader": used for what VoiceOver reads.
-func spokenDegrees(_ celsius: Int) -> String {
-    String(localized: mainText("\(celsius) grader"))
+/// "1 degree", "3 degrees": used for what VoiceOver reads. `locale` is only for tests.
+func spokenDegrees(_ celsius: Int, locale: Locale = .current) -> String {
+    var text = mainText("\(celsius) grader")
+    text.locale = locale
+    return String(localized: text)
 }
 
 extension LinkBadge {

@@ -2,7 +2,7 @@ import FridgeBLE
 import FridgeProtocol
 import Foundation
 
-/// Norwegian texts for the diagnostics screen. Strings live in `Diagnostics.xcstrings`.
+/// Texts for the diagnostics screen, in the language the app runs in. Strings live in `Diagnostics.xcstrings`.
 enum DiagnosticsLabels {
     static func connection(_ state: ConnectionState) -> String {
         switch state {
