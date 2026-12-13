@@ -34,7 +34,7 @@ Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets yo
 - **Hidden diagnostics.** See [Diagnostics](#diagnostics).
 - **Private by design.** No network access, no analytics and no third-party libraries. See [Privacy](#privacy).
 
-The interface is written in Norwegian Bokmål and uses String Catalogs. English is being added in a separate change; the app then follows the system language.
+The interface is available in Norwegian Bokmål and English. The app follows the system language, and other languages fall back to English. Text lives in String Catalogs, so more languages can be added.
 
 ## Design mock-ups
 
@@ -84,14 +84,14 @@ On first launch the app asks for Bluetooth permission (needed to talk to the coo
 
 ## Diagnostics
 
-Diagnostics is a hidden page for checking that a cooler works with the app and for sending a useful report when it does not. Open Settings and tap the model line (for example "T3-01 · protocol v1") five times quickly. VoiceOver users get a "Diagnostikk" action on the same line.
+Diagnostics is a hidden page for checking that a cooler works with the app and for sending a useful report when it does not. Open Settings and tap the model line (for example "T3-01 · protocol v1") five times quickly. VoiceOver users get a "Diagnostics" action on the same line.
 
 The page shows:
 
 - **State:** connection, saved cooler, protocol version, whether control is confirmed, and the app version.
-- **Test control ("Test styring"):** the cooler's address is derived from its advertised name, and commands only work if that derivation is right. The test switches to the opposite cooling mode, waits for the cooler to report it, and switches back. If the cooler follows, control is confirmed. The test only ever sends the cooling-mode command (`05`).
+- **Test control:** the cooler's address is derived from its advertised name, and commands only work if that derivation is right. The test switches to the opposite cooling mode, waits for the cooler to report it, and switches back. If the cooler follows, control is confirmed. The test only ever sends the cooling-mode command (`05`).
 - **Log:** the most recent frames in both directions, with times and hex bytes, plus connection events.
-- **Share log:** exports the log as plain text. The page itself shows everything, including the full address; only the shared log is masked. By default the shared log keeps only the last four hex digits of the cooler's address, and in outgoing command frames it hides the first four address bytes and the checksum. The "Ta med full adresse" (include full address) switch on the page lifts the masking; use it only for a private report.
+- **Share log:** exports the log as plain text. The page itself shows everything, including the full address; only the shared log is masked. By default the shared log keeps only the last four hex digits of the cooler's address, and in outgoing command frames it hides the first four address bytes and the checksum. The "Include Full Address" switch on the page lifts the masking; use it only for a private report.
 
 ## Safety
 
@@ -114,7 +114,7 @@ The cooler's Bluetooth module also exposes a vendor service for firmware updates
 ## Tested so far
 
 - **Automated:** the protocol code, alert rules, cool-down estimator, Bluetooth connection logic (against a fake Bluetooth central), main screen logic, quick picks, settings and the Live Activity rules have unit tests. See [Testing](#testing).
-- **On a real cooler:** one T3-01 has been connected, read, and controlled for temperature and cooling mode, which also confirmed that the address taken from the advertised name works. Battery protection, the lost-contact alert and the diagnostics log have not been checked on a real cooler yet.
+- **On a real cooler:** on one T3-01, temperature, ECO/MAX, battery protection, notifications, the home screen and Lock Screen widgets and the Live Activity have been confirmed to work (2026-12-13). This also confirmed that the address taken from the advertised name is right. The only thing not yet exercised on a real cooler is exporting the diagnostics log.
 
 ## How the protocol works
 
@@ -225,8 +225,10 @@ CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the
 - [x] Alerts and settings
 - [x] Diagnostics and the on-device control test
 - [x] Widget and Live Activity
-- [ ] English translation
-- [ ] More testing with a real cooler (battery protection, lost-contact alert)
+- [x] English translation
+- [ ] Exercise the diagnostics log export on a real cooler
+- [ ] Support for several coolers in one app, planned for 1.0
+
 - [ ] Real screenshots in this README
 
 ## Brand
