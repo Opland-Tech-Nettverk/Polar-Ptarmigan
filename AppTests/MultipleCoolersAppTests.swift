@@ -97,11 +97,29 @@ struct CoolerNamingTests {
         #expect(prompt?.suggestion.hasSuffix(" 2") == true)
     }
 
-    @Test func theNamesOfUnnamedCoolersDoNotBlockASuggestion() {
+    @Test func aSecondCoolerIsNumberedEvenWhenTheFirstWasNeverNamed() {
         let one = saved(nameOne, id: idOne)
         let two = saved(nameTwo, id: idTwo)
-        // Neither has a name of its own yet, so the plain default is still free.
-        #expect(CoolerNaming.suggestedName(for: keyTwo, among: [one, two]) == CoolerNaming.suggestedName(base: String(localized: "Kjøleboks", table: "Coolers"), taken: []))
+        let base = CoolerNaming.suggestedName(base: String(localized: "Kjøleboks", table: "Coolers"), taken: [])
+        #expect(CoolerNaming.suggestedName(for: keyOne, among: [one]) == base)
+        #expect(CoolerNaming.suggestedName(for: keyTwo, among: [one, two]) == "\(base) 2")
+        // Also when the first one has a name that has nothing to do with the default.
+        let named = saved(nameOne, id: idOne, nickname: "Back Seat")
+        #expect(CoolerNaming.suggestedName(for: keyTwo, among: [named, two]) == "\(base) 2")
+    }
+
+    @Test func aNameAnotherCoolerShowsIsTakenWhateverTheCase() {
+        let one = saved(nameOne, id: idOne, nickname: "Cooler One")
+        let two = saved(nameTwo, id: idTwo)
+        #expect(CoolerNaming.isTaken("cooler one", for: keyTwo, among: [one, two]))
+        #expect(CoolerNaming.isTaken("  COOLER ONE ", for: keyTwo, among: [one, two]))
+        #expect(!CoolerNaming.isTaken("Cooler Two", for: keyTwo, among: [one, two]))
+        // A cooler's own name is not taken by itself, and an empty name is never taken.
+        #expect(!CoolerNaming.isTaken("Cooler One", for: keyOne, among: [one, two]))
+        #expect(!CoolerNaming.isTaken("   ", for: keyTwo, among: [one, two]))
+        // The default name an unnamed cooler shows counts as well.
+        let shown = CoolerNaming.displayName(of: two, among: [one, two])
+        #expect(CoolerNaming.isTaken(shown.uppercased(), for: keyOne, among: [one, two]))
     }
 
     @Test func noQuestionForACoolerThatAlreadyHasANameOrIsNotSaved() {
@@ -443,6 +461,27 @@ struct LiveActivityCoolerTests {
 
         // Five minutes after the drop it ends, by its own rule.
         rig.clock.advance(by: 300)
+        controller.tick()
+        #expect(host.ended == [.immediate])
+    }
+
+    @Test func theCoolerOfTheCardAnsweringAgainEndsItQuietlyAndNothingIsFedToIt() async {
+        guard let (rig, controller, host) = await start(nameTheFirst: "Cooler One") else { return }
+        defer { withExtendedLifetime(controller) {} }
+        rig.central.disconnect(idOne)
+        await settle()
+        rig.clock.advance(by: FridgeConnection.pinReleaseDelay)
+        rig.central.becomeReady(idTwo)
+        await settle()
+        #expect(host.ended.isEmpty)
+
+        // The first cooler answers while the second stays in use: its card has nothing to follow.
+        rig.central.becomeReady(idOne)
+        await settle()
+        #expect(rig.connection.returnCount == 1)
+        #expect(host.ended == [.immediate])
+        // It is over, not "lost": it does not end a second time five minutes later.
+        rig.clock.advance(by: 400)
         controller.tick()
         #expect(host.ended == [.immediate])
     }

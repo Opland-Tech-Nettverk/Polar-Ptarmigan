@@ -1,6 +1,24 @@
 {
   "sourceLanguage" : "nb",
   "strings" : {
+    "En annen kjøleboks har allerede dette navnet." : {
+      "comment" : "Note under the name field when another saved cooler already has the name typed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another cooler already has this name."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En annen kjøleboks har allerede dette navnet."
+          }
+        }
+      }
+    },
     "Gi kjøleboksen et navn" : {
       "comment" : "Title of the question asked right after a cooler is added.",
       "extractionState" : "manual",

@@ -409,13 +409,34 @@ public final class FridgeConnection {
         beginConnecting()
     }
 
+    /// What `rename` did.
+    public enum RenameResult: Equatable, Sendable {
+        case renamed
+        /// The name was empty: the cooler has no name of its own again.
+        case cleared
+        /// Nothing to change.
+        case unchanged
+        /// Another saved cooler already has this name (the comparison ignores case).
+        case nameTaken
+        case unknownCooler
+    }
+
     /// Gives a saved cooler a name of the user's choice. An empty name takes it away again.
-    public func rename(_ fridge: SavedFridge, to nickname: String) {
-        guard let index = savedFridges.firstIndex(where: { $0.key == fridge.key }) else { return }
+    /// Two coolers never have the same name.
+    @discardableResult
+    public func rename(_ fridge: SavedFridge, to nickname: String) -> RenameResult {
+        guard let index = savedFridges.firstIndex(where: { $0.key == fridge.key }) else { return .unknownCooler }
         let cleaned = SavedFridge.cleanedNickname(nickname)
-        guard savedFridges[index].nickname != cleaned else { return }
+        guard savedFridges[index].nickname != cleaned else { return .unchanged }
+        if let cleaned {
+            let taken = savedFridges.contains { other in
+                other.key != fridge.key && other.nickname?.lowercased() == cleaned.lowercased()
+            }
+            if taken { return .nameTaken }
+        }
         savedFridges[index].nickname = cleaned
         persist()
+        return cleaned == nil ? .cleared : .renamed
     }
 
     /// Disconnects and forgets the cooler in use. The others stay saved.
@@ -545,6 +566,9 @@ public final class FridgeConnection {
             return report(.notConnected)
         }
         let command = normalized(requested)
+        // The cooler this send is for. The send finishes on a later turn, and the user may
+        // have switched by then: what it proved belongs to this cooler.
+        let sendKey = currentKey
 
         if let status {
             // Nothing to change, and an unchanged status proves nothing about control.
@@ -563,12 +587,12 @@ public final class FridgeConnection {
         // Older firmware does not take a new temperature in ECO; switch to MAX first.
         if case .setTemperature = command, status?.mode == .eco, legacyModeCodes {
             let switched = await deliver(.setMode(.max, legacy: true), mac: mac, to: peripheral, wrote: &wrote)
-            guard switched == .confirmed else { return finish(switched, wrote: wrote) }
-            markVerified()
-            lastSideEffect = .switchedToMax
+            guard switched == .confirmed else { return finish(switched, wrote: wrote, key: sendKey) }
+            markVerified(for: sendKey)
+            if currentKey == sendKey { lastSideEffect = .switchedToMax }
         }
         let outcome = await deliver(command, mac: mac, to: peripheral, wrote: &wrote)
-        return finish(outcome, wrote: wrote)
+        return finish(outcome, wrote: wrote, key: sendKey)
     }
 
     /// Mode commands follow the codes the box itself reports.
@@ -599,13 +623,13 @@ public final class FridgeConnection {
         return connected == peripheral ? .unconfirmed : .linkLost
     }
 
-    private func finish(_ outcome: Outcome, wrote: Bool) -> SendReport {
+    private func finish(_ outcome: Outcome, wrote: Bool, key: String?) -> SendReport {
         switch outcome {
         case .confirmed:
-            markVerified()
+            markVerified(for: key)
             return SendReport(result: .confirmed, wrote: wrote, failure: nil)
         case .unconfirmed:
-            if control != .verified {
+            if currentKey == key, control != .verified {
                 control = .readOnly
                 readOnlyReason = .unconfirmed
             }
@@ -627,10 +651,15 @@ public final class FridgeConnection {
         }
     }
 
-    private func markVerified() {
-        control = .verified
-        readOnlyReason = nil
-        if let key = currentKey, let index = savedFridges.firstIndex(where: { $0.key == key }),
+    /// Control of the cooler with address key `key` (the one in use, if none is given) was
+    /// proven. It is kept for that cooler, also if another has become the one in use since.
+    private func markVerified(for key: String? = nil) {
+        let key = key ?? currentKey
+        if key == currentKey {
+            control = .verified
+            readOnlyReason = nil
+        }
+        if let key, let index = savedFridges.firstIndex(where: { $0.key == key }),
             !savedFridges[index].isControlVerified
         {
             savedFridges[index].isControlVerified = true
@@ -875,12 +904,14 @@ public final class FridgeConnection {
         pollTimer?.cancel()
     }
 
-    /// Cancels the connection to every saved cooler except `keep` and the one that is watched.
-    private func releaseAll(except keep: UUID?) {
+    /// Cancels the connection to every saved cooler except `keep`, and except the one that is
+    /// watched if `keepWatched` says so (only when another cooler wins by itself: the user's
+    /// own switch, adding a cooler or forgetting one lets the watched one go too).
+    private func releaseAll(except keep: UUID?, keepWatched: Bool = false) {
         var ids = Set(attempts)
         if let connected { ids.insert(connected) }
         for fridge in savedFridges { ids.insert(fridge.id) }
-        let watched = watchedFridgeID
+        let watched = keepWatched ? watchedFridgeID : nil
         for id in ids where id != keep && id != watched { central.cancelConnection(id) }
     }
 
@@ -912,7 +943,7 @@ public final class FridgeConnection {
         // Control proven for this address stays proven; another address starts over.
         control = cooler.isControlVerified ? .verified : .unverified
         readOnlyReason = nil
-        if changed { record(.event, [], note: "now using another cooler") }
+        if changed { record(.event, [], note: "now using another cooler (…\(key.suffix(4)))") }
     }
 
     private func persist() {
@@ -987,7 +1018,20 @@ public final class FridgeConnection {
     }
 
     fileprivate func handleConnect(_ peripheral: UUID) {
-        guard attempts.contains(peripheral) else { return }
+        if !attempts.contains(peripheral) {
+            // A connection the app did not open, for example one the system kept across a
+            // restoration. A saved cooler that is a candidate is taken up when nothing is
+            // connected; anything else is let go, so that it does not hold a cooler's only link.
+            guard
+                connected == nil,
+                let known = savedFridges.first(where: { $0.id == peripheral }),
+                candidates().contains(where: { $0.key == known.key })
+            else {
+                central.cancelConnection(peripheral)
+                return
+            }
+            attempts.insert(peripheral)
+        }
         if let other = connected, other != peripheral {
             // Another cooler answered first: this one is let go. If it is the one that dropped
             // before the other took over, say that it is back.
@@ -1008,7 +1052,7 @@ public final class FridgeConnection {
         if currentKey != cooler.key { makeCurrent(cooler.key, deliberate: false) }
         savedFridges[index].lastUsed = clock.now
         persist()
-        releaseAll(except: peripheral)
+        releaseAll(except: peripheral, keepWatched: true)
         attempts = [peripheral]
         if let watched = watchedFridgeID { attempts.insert(watched) }
         endReconnectScan()

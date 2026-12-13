@@ -23,9 +23,8 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorization: NotificationAuthorization = .allowed
     @State private var activitiesAllowed = true
-    /// The cooler being given a name, and what is typed so far.
+    /// The cooler being given a name.
     @State private var renaming: CoolerChoice?
-    @State private var nameDraft = ""
     /// The cooler the user is asked to confirm forgetting.
     @State private var forgetting: CoolerChoice?
     @State private var taps = TapSequenceDetector()
@@ -102,26 +101,19 @@ struct SettingsView: View {
                 tableName: "Settings"
             )
         }
-        .alert(
-            Text("Gi nytt navn", tableName: "Settings"),
-            isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
-            presenting: renaming
-        ) { cooler in
-            TextField(text: $nameDraft) {
-                Text("Navn", tableName: "Settings")
-            }
-            Button(role: .cancel) {} label: {
-                Text("Avbryt", tableName: "Settings")
-            }
-            Button {
-                if let saved = savedCooler(cooler.id) { connection.rename(saved, to: nameDraft) }
-            } label: {
-                Text("Lagre", tableName: "Settings")
-            }
-        } message: { _ in
-            Text(
-                "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake.",
-                tableName: "Settings"
+        .sheet(item: $renaming) { cooler in
+            CoolerNameSheet(
+                title: Text("Gi nytt navn", tableName: "Settings"),
+                message: Text(
+                    "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Et tomt navn gir boksen standardnavnet tilbake.",
+                    tableName: "Settings"
+                ),
+                cancelLabel: Text("Avbryt", tableName: "Settings"),
+                initial: savedCooler(cooler.id)?.nickname ?? "",
+                isTaken: { CoolerNaming.isTaken($0, for: cooler.id, among: connection.savedFridges) },
+                onSave: { name in
+                    if let saved = savedCooler(cooler.id) { connection.rename(saved, to: name) }
+                }
             )
         }
     }
@@ -359,7 +351,6 @@ struct SettingsView: View {
             Spacer(minLength: 8)
             Menu {
                 Button {
-                    nameDraft = savedCooler(cooler.id)?.nickname ?? ""
                     renaming = cooler
                 } label: {
                     Label { Text("Gi nytt navn", tableName: "Settings") } icon: { Image(systemName: "pencil") }

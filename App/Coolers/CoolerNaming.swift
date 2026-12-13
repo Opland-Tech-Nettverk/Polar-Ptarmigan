@@ -23,20 +23,34 @@ enum CoolerNaming {
     }
 
     /// The name offered when a cooler is added: "Kjøleboks" for the first, then "Kjøleboks 2",
-    /// "Kjøleboks 3" and so on, never one that another cooler already has.
-    static func suggestedName(base: String, taken: [String]) -> String {
+    /// "Kjøleboks 3" and so on, never one that another cooler already has. With other coolers
+    /// saved the suggestion is numbered even if none of them has the plain name.
+    static func suggestedName(base: String, taken: [String], othersExist: Bool = false) -> String {
         let used = Set(taken.map { $0.lowercased() })
-        if !used.contains(base.lowercased()) { return base }
+        if !othersExist, !used.contains(base.lowercased()) { return base }
         var number = 2
         while used.contains("\(base) \(number)".lowercased()) { number += 1 }
         return "\(base) \(number)"
     }
 
     /// The suggestion for the cooler with address key `key`, given every saved cooler. The names
-    /// of the other coolers are the ones to avoid.
+    /// the other coolers show are the ones to avoid.
     static func suggestedName(for key: String, among all: [SavedFridge]) -> String {
-        let taken = all.filter { $0.key != key }.compactMap(\.nickname)
-        return suggestedName(base: String(localized: "Kjøleboks", table: "Coolers"), taken: taken)
+        let others = all.filter { $0.key != key }
+        return suggestedName(
+            base: String(localized: "Kjøleboks", table: "Coolers"),
+            taken: others.map { displayName(of: $0, among: all) },
+            othersExist: !others.isEmpty
+        )
+    }
+
+    /// Whether `draft` is a name another cooler already shows (the comparison ignores case). An
+    /// empty name is never taken: it gives the cooler its default name back.
+    static func isTaken(_ draft: String, for key: String, among all: [SavedFridge]) -> Bool {
+        guard let cleaned = SavedFridge.cleanedNickname(draft) else { return false }
+        return all.contains { other in
+            other.key != key && displayName(of: other, among: all).lowercased() == cleaned.lowercased()
+        }
     }
 
     /// What to ask right after a cooler was added: a name, with a suggestion filled in. `nil` when

@@ -10,9 +10,8 @@ struct RootView: View {
     @Environment(FridgeConnection.self) private var connection
     @Environment(\.scenePhase) private var scenePhase
     @State private var path: [Route] = []
-    /// The question about a new cooler's name, and the answer so far.
+    /// The question about a new cooler's name.
     @State private var namePrompt: NamePrompt?
-    @State private var nameDraft = ""
 
     init(services: AppServices) {
         self.services = services
@@ -74,32 +73,29 @@ struct RootView: View {
         // The first permission prompt comes when the main screen is first shown, not when an
         // alert is already due and the app is in the background. It is asked at most once:
         // after an answer, or without any alert switched on, nothing is shown.
-        .task(id: PermissionMoment(hasBox: connection.savedFridge != nil, isActive: scenePhase == .active)) {
-            guard connection.savedFridge != nil, scenePhase == .active else { return }
+        // The notification permission is asked for after the cooler has got its name, so the two
+        // questions do not come at once.
+        .task(id: PermissionMoment(
+            hasBox: connection.savedFridge != nil, isActive: scenePhase == .active, isNaming: namePrompt != nil
+        )) {
+            guard connection.savedFridge != nil, scenePhase == .active, namePrompt == nil else { return }
             await services.alerts.requestAuthorizationIfWanted()
         }
-        .alert(
-            Text("Gi kjøleboksen et navn", tableName: "Coolers"),
-            isPresented: Binding(get: { namePrompt != nil }, set: { if !$0 { namePrompt = nil } }),
-            presenting: namePrompt
-        ) { prompt in
-            TextField(text: $nameDraft) {
-                Text("Navn", tableName: "Coolers")
-            }
-            Button(role: .cancel) {} label: {
-                Text("Hopp over", tableName: "Coolers")
-            }
-            Button {
-                if let cooler = connection.savedFridges.first(where: { $0.key == prompt.key }) {
-                    connection.rename(cooler, to: nameDraft)
+        .sheet(item: $namePrompt) { prompt in
+            CoolerNameSheet(
+                title: Text("Gi kjøleboksen et navn", tableName: "Coolers"),
+                message: Text(
+                    "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Du kan endre det senere i Innstillinger.",
+                    tableName: "Coolers"
+                ),
+                cancelLabel: Text("Hopp over", tableName: "Coolers"),
+                initial: prompt.suggestion,
+                isTaken: { CoolerNaming.isTaken($0, for: prompt.key, among: connection.savedFridges) },
+                onSave: { name in
+                    if let cooler = connection.savedFridges.first(where: { $0.key == prompt.key }) {
+                        connection.rename(cooler, to: name)
+                    }
                 }
-            } label: {
-                Text("Lagre", tableName: "Coolers")
-            }
-        } message: { _ in
-            Text(
-                "Navnet vises på hovedskjermen, i varsler og på låseskjermen. Du kan endre det senere i Innstillinger.",
-                tableName: "Coolers"
             )
         }
         .preferredColorScheme(.dark)
@@ -107,9 +103,7 @@ struct RootView: View {
 
     /// Right after a cooler was chosen: ask what to call it. The question can be skipped.
     private func askForName(_ key: String) {
-        guard let prompt = CoolerNaming.prompt(afterAdding: key, in: connection.savedFridges) else { return }
-        nameDraft = prompt.suggestion
-        namePrompt = prompt
+        namePrompt = CoolerNaming.prompt(afterAdding: key, in: connection.savedFridges)
     }
 }
 
@@ -117,4 +111,5 @@ struct RootView: View {
 private struct PermissionMoment: Hashable {
     let hasBox: Bool
     let isActive: Bool
+    let isNaming: Bool
 }

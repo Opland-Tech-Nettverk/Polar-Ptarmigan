@@ -34,6 +34,7 @@ final class LiveActivityController {
     @ObservationIgnored private var lastSequence: Int
     /// The cooler in use at the last look, by address key.
     @ObservationIgnored private var lastCoolerKey: String?
+    @ObservationIgnored private var lastReturnCount: Int
     /// The cooler the running activity belongs to. Another cooler taking over ends the activity,
     /// except when the link to this one was already down and the app took up the other cooler on
     /// its own: then the card waits out the five minutes for its own cooler and is not fed by
@@ -56,6 +57,7 @@ final class LiveActivityController {
         self.isForeground = isForeground
         self.lastSequence = connection.statusSequence
         self.lastCoolerKey = connection.savedFridge?.key
+        self.lastReturnCount = connection.returnCount
         self.isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
     }
 
@@ -67,6 +69,7 @@ final class LiveActivityController {
         started = true
         lastSequence = connection.statusSequence
         lastCoolerKey = connection.savedFridge?.key
+        lastReturnCount = connection.returnCount
         host.onEndedBySystem = { [weak self] in
             self?.planner.activityEnded()
             self?.updateTicker()
@@ -113,6 +116,7 @@ final class LiveActivityController {
             _ = connection.hasFreshStatus
             _ = connection.savedFridge
             _ = connection.savedFridges
+            _ = connection.returnCount
         } onChange: { [weak self] in
             // Runs before the change has landed; look at it on the next turn.
             Task { @MainActor in
@@ -123,6 +127,12 @@ final class LiveActivityController {
     }
 
     private func look() {
+        if connection.returnCount != lastReturnCount {
+            lastReturnCount = connection.returnCount
+            // The cooler the card was for answers again, but another one stays in use, so there
+            // is no more to follow. The connection-lost alert is withdrawn for the same reason.
+            if planner.isActive, connection.lastReturnedKey == cardKey { perform(planner.stop()) }
+        }
         guard let cooler = connection.savedFridge else {
             lastCoolerKey = nil
             perform(planner.stop())

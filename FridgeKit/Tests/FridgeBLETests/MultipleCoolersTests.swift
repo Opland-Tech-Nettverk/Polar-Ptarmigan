@@ -85,6 +85,22 @@ private final class Harness {
         connection.stopScan()
     }
 
+    /// Three saved coolers, all known to the system, the last of the list used last. The radio is
+    /// still off.
+    static func threeCoolers() -> Harness {
+        let owner = Harness()
+        let first = Harness(suite: owner.suite)
+        for (name, id) in [(nameA, idA), (nameB, idB), (nameC, idC)] {
+            first.choose(name, id: id)
+            first.clock.advance(by: 1)
+            first.central.becomeReady(id)
+        }
+        let relaunched = Harness(suite: owner.suite)
+        relaunched.owner = owner
+        relaunched.central.known = [idA, idB, idC]
+        return relaunched
+    }
+
     /// Keeps the harness that owns the stored suite alive as long as this one is.
     private var owner: Harness?
 
@@ -694,5 +710,118 @@ private final class Harness {
         h.central.becomeReady(idA)
         h.central.becomeReady(idB)
         #expect(h.connection.returnCount == 0)
+    }
+}
+
+// MARK: Nothing is left open behind the user's back
+
+@MainActor
+@Suite struct LeakedConnectionTests {
+    /// Three coolers; the one used last (C) drops and B takes over on its own, so C is watched.
+    private func cWatchedWhileBIsInUse() -> Harness {
+        let h = Harness.threeCoolers()
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idC)
+        h.central.disconnect(idC)
+        h.clock.advance(by: FridgeConnection.fallbackDelay)
+        h.central.becomeReady(idB)
+        return h
+    }
+
+    @Test func addingACoolerLetsTheWatchedOneGo() {
+        let h = cWatchedWhileBIsInUse()
+        #expect(h.connection.savedFridge?.mac == mac(nameB))
+        let before = h.central.count(.cancel(idC))
+        let nameD = "SZ_SNM0D0D0D0D0D0D"
+        let idD = UUID(uuidString: "22222222-3333-4444-8555-666666666666")!
+        h.choose(nameD, id: idD)
+        #expect(h.central.count(.cancel(idC)) > before)
+        // Whatever answers later is not taken for the app's own.
+        h.central.becomeReady(idC)
+        #expect(h.connection.returnCount == 0)
+        #expect(h.connection.state != .connected || h.connection.savedFridge?.mac == mac(nameD))
+    }
+
+    @Test func switchingToAThirdCoolerLetsTheWatchedOneGo() {
+        let h = cWatchedWhileBIsInUse()
+        let before = h.central.count(.cancel(idC))
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
+        #expect(h.central.count(.cancel(idC)) > before)
+        #expect(h.central.events.contains(.cancel(idB)))
+    }
+
+    @Test func forgettingTheCoolerInUseLetsTheWatchedOneGo() {
+        let h = cWatchedWhileBIsInUse()
+        let before = h.central.count(.cancel(idC))
+        h.connection.forget(h.connection.savedFridge!)
+        #expect(h.central.count(.cancel(idC)) > before)
+    }
+
+    @Test func aConnectionNobodyAskedForIsCancelled() {
+        let h = cWatchedWhileBIsInUse()
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
+        let before = h.central.count(.cancel(idB))
+        // B had connected at the system's level just as the user moved on.
+        h.central.becomeReady(idB)
+        #expect(h.central.count(.cancel(idB)) > before)
+        #expect(h.connection.state == .connecting)
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+    }
+
+    @Test func aPeripheralThatIsNotSavedIsCancelled() {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idC)
+        #expect(h.central.events.contains(.cancel(idC)))
+        #expect(h.connection.state == .connecting)
+    }
+
+    @Test func aRestoredCoolerThatConnectsBeforeTheWaitIsOverIsTakenUp() {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.restore([idA, idB])
+        h.central.setState(.poweredOn)
+        // The system had A connected; it reports in before the app has opened it.
+        h.central.becomeReady(idA)
+        #expect(h.connection.state == .connected)
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+        #expect(h.central.events.contains(.cancel(idB)))
+        h.clock.advance(by: 10)
+        #expect(h.connection.savedFridge?.mac == mac(nameA))
+    }
+}
+
+// MARK: What a send proves, and names
+
+@MainActor
+@Suite struct SendAndNameTests {
+    @Test func aSendThatFinishesAfterASwitchProvesTheCoolerItWasFor() async {
+        let h = Harness.twoCoolers(last: nameB)
+        h.central.setState(.poweredOn)
+        h.central.becomeReady(idB)
+        h.central.deliver(statusFrame(current: 9, target: 4), id: idB)
+        let task = Task { await h.connection.send(.setTemperature(2)) }
+        #expect(await settle { h.central.writes.count == 1 })
+        h.central.deliver(statusFrame(current: 9, target: 2, notify: true), id: idB)
+        // The user switches before the send has had its turn to finish.
+        h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
+        #expect(await task.value == .confirmed)
+
+        #expect(h.connection.savedFridges.first { $0.mac == mac(nameB) }?.isControlVerified == true)
+        #expect(h.connection.savedFridges.first { $0.mac == mac(nameA) }?.isControlVerified == false)
+        #expect(h.connection.control == .unverified)
+    }
+
+    @Test func namesAreUniqueIgnoringCase() {
+        let h = Harness.twoCoolers(last: nameB)
+        let a = h.connection.savedFridges.first { $0.mac == mac(nameA) }!
+        let b = h.connection.savedFridges.first { $0.mac == mac(nameB) }!
+        #expect(h.connection.rename(a, to: "Cooler One") == .renamed)
+        #expect(h.connection.rename(b, to: "  cooler one ") == .nameTaken)
+        #expect(h.connection.savedFridges.first { $0.mac == mac(nameB) }?.nickname == nil)
+        #expect(h.connection.rename(b, to: "Cooler Two") == .renamed)
+        // A cooler can change the case of its own name.
+        #expect(h.connection.rename(a, to: "COOLER ONE") == .renamed)
+        #expect(h.connection.rename(a, to: "COOLER ONE") == .unchanged)
+        #expect(h.connection.rename(a, to: " ") == .cleared)
     }
 }

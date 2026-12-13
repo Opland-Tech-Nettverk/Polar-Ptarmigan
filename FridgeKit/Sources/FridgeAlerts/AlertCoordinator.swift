@@ -36,12 +36,17 @@ import Observation
 /// connection. The coordinator follows the cooler `FridgeConnection` reports as
 /// `savedFridge`, whatever number of coolers are saved.
 ///
+/// Every cooler has notification identifiers of its own, so one cooler's alert never replaces
+/// or withdraws another's, and a cooler's words are fixed when its alert is scheduled.
+///
 /// When the connection takes up another saved cooler on its own after the one in use dropped
 /// (`lastSwitchWasDeliberate` is false), a real loss is not swallowed: if the cooler that
 /// dropped was cooling, its connection-lost notification stays scheduled for the same moment
-/// (the drop plus five minutes) while the engine starts over for the new cooler. The
-/// notification is withdrawn if the cooler that dropped answers again (`returnCount`) or
-/// becomes the one in use again, or if it is forgotten, switched away from by hand, or
+/// (the drop plus five minutes) while the engine starts over for the new cooler. The pending
+/// notifications (cooler key and deadline) are kept in the App Group defaults under
+/// `alerts.lost`, so a relaunch, also by state restoration, does not lose track of them. A
+/// notification is withdrawn if its cooler is connected again (also when it only answers while
+/// another one is in use: `returnCount`), is forgotten, is moved away from by hand, or
 /// Bluetooth is turned off. Neither is the
 /// user turning Bluetooth off or revoking its permission: the engine is paused meanwhile
 /// (nothing is raised), and a pause longer than five minutes restarts the too-warm stretch.
@@ -52,6 +57,9 @@ public final class AlertCoordinator {
     public nonisolated static let tickInterval: TimeInterval = 30
     /// App Group defaults key for the enabled alert kinds (an array of raw values).
     public nonisolated static let enabledKey = "alerts.enabled"
+    /// App Group defaults key for the pending connection-lost notifications: a dictionary from
+    /// a cooler's address key to the moment the notification is due, in seconds since 1970.
+    public nonisolated static let lostKey = "alerts.lost"
 
     /// The alert kinds the user wants. Saved when changed.
     public var enabled: Set<AlertKind> {
@@ -60,7 +68,7 @@ public final class AlertCoordinator {
             Self.save(enabled, to: defaults)
             engine.enabled = enabled
             if !enabled.contains(.connectionLost) {
-                notifier.cancelConnectionLost()
+                cancelEveryLost()
             } else if !oldValue.contains(.connectionLost) {
                 scheduleConnectionLostIfPending()
             }
@@ -86,9 +94,10 @@ public final class AlertCoordinator {
     @ObservationIgnored private var lastTarget: Int?
     /// The link is down and the engine has been told.
     @ObservationIgnored private var linkDown = false
-    /// A cooler that was lost while cooling and replaced on its own by another one. Its
-    /// connection-lost notification is still scheduled.
-    @ObservationIgnored private var lostBox: MacAddress?
+    /// The coolers with a connection-lost notification pending, by address key, and when it is
+    /// due. One of them can be the cooler in use (it dropped), the others were lost and
+    /// replaced by another cooler.
+    @ObservationIgnored private var lost: [String: Date]
     @ObservationIgnored private var lastReturnCount: Int
 
     public init(
@@ -108,6 +117,7 @@ public final class AlertCoordinator {
         self.lastBox = connection.savedFridge?.mac
         self.lastSequence = connection.statusSequence
         self.lastReturnCount = connection.returnCount
+        self.lost = Self.loadLost(from: defaults)
     }
 
     /// Asks for notification permission, if the user wants any alert, has not been asked yet
@@ -130,8 +140,21 @@ public final class AlertCoordinator {
         lastSequence = connection.statusSequence
         lastReturnCount = connection.returnCount
         lastTarget = connection.status?.targetC
-        // A notification left by an earlier run is moot if the box is already back.
-        if connection.state == .connected { notifier.cancelConnectionLost() }
+        // Pending notifications of an earlier run: a cooler that is gone, or has been shown the
+        // alert already, needs nothing more; the rest stay until their cooler is back.
+        let saved = Set(connection.savedFridges.map(\.key))
+        for (key, due) in lost where !saved.contains(key) || due <= clock.now {
+            if !saved.contains(key) { notifier.cancelConnectionLost(cooler: key) }
+            lost[key] = nil
+        }
+        // A notification left by an earlier run is moot if the box is already back. The one of
+        // an older version of the app has no cooler in its identifier.
+        if connection.state == .connected, let key = currentKey {
+            notifier.cancelConnectionLost(cooler: key)
+            notifier.cancelConnectionLost()
+            lost[key] = nil
+        }
+        saveLost()
         track()
         handleStatus(at: clock.now)
         updateTimer()
@@ -166,7 +189,7 @@ public final class AlertCoordinator {
             boxChanged = true
             boxWasReplaced(previous: previous)
         }
-        watchTheLostBox()
+        watchTheLostCoolers()
         handleState(connection.state, at: now, boxChanged: boxChanged)
         handleStatus(at: clock.now)
         updateTimer()
@@ -174,44 +197,40 @@ public final class AlertCoordinator {
 
     /// The cooler in use changed. Nothing known about the old one applies to the new one.
     ///
-    /// By the user's hand (or by forgetting), that ends the matter. On the connection's own
-    /// account, after the old one dropped while cooling, the loss still counts: the scheduled
-    /// notification stays.
+    /// By the user's hand (or by forgetting), that ends the matter: the notification of the
+    /// cooler left is withdrawn. On the connection's own account, after the old one dropped
+    /// while cooling, the loss still counts: its scheduled notification stays.
     private func boxWasReplaced(previous: MacAddress?) {
-        let newBox = connection.savedFridge?.mac
-        let deliberate = connection.lastSwitchWasDeliberate || newBox == nil
-        let lostNow = !deliberate && linkDown && engine.connectionLostDeadline != nil
+        let deliberate = connection.lastSwitchWasDeliberate || connection.savedFridge == nil
         engine.reset()
         linkDown = false
         lastTarget = nil
-        if deliberate {
-            lostBox = nil
-            notifier.cancelConnectionLost()
-        } else if lostNow {
-            lostBox = previous
-        } else if lostBox != nil, lostBox == newBox {
-            // The cooler that was lost is the one in use again.
-            lostBox = nil
-            notifier.cancelConnectionLost()
-        } else if lostBox == nil {
-            notifier.cancelConnectionLost()
+        guard let previous else { return }
+        let key = SavedFridge.key(for: previous)
+        if deliberate || lost[key] == nil {
+            notifier.cancelConnectionLost(cooler: key)
+            lost[key] = nil
+            saveLost()
         }
     }
 
-    /// Withdraws the notification of a lost cooler that answers again or is forgotten.
-    private func watchTheLostBox() {
-        guard let lost = lostBox else {
-            lastReturnCount = connection.returnCount
-            return
-        }
-        let returned = connection.returnCount != lastReturnCount
-            && connection.lastReturnedKey == SavedFridge.key(for: lost)
+    /// Withdraws the notification of a lost cooler that answers again or is forgotten, and lets
+    /// go of those whose notification has been shown.
+    private func watchTheLostCoolers() {
+        let returned = connection.returnCount != lastReturnCount ? connection.lastReturnedKey : nil
         lastReturnCount = connection.returnCount
-        let forgotten = !connection.savedFridges.contains { $0.mac == lost }
-        if returned || forgotten {
-            lostBox = nil
-            notifier.cancelConnectionLost()
+        guard !lost.isEmpty else { return }
+        let saved = Set(connection.savedFridges.map(\.key))
+        for (key, due) in lost {
+            if key == returned || !saved.contains(key) {
+                notifier.cancelConnectionLost(cooler: key)
+                lost[key] = nil
+            } else if due <= clock.now, key != currentKey {
+                // The system has shown it: nothing is left to watch.
+                lost[key] = nil
+            }
         }
+        saveLost()
     }
 
     private func handleState(_ state: ConnectionState, at now: Date, boxChanged: Bool) {
@@ -227,11 +246,12 @@ public final class AlertCoordinator {
             // Whatever was scheduled for a drop is moot now. This also covers a notification
             // left by an earlier run of the app, which this run knows nothing about. Not the
             // one for a cooler that was lost and replaced: that one is its own matter.
-            if wasDown {
-                lostBox = nil
-                notifier.cancelConnectionLost()
-            } else if lastState != .connected, lostBox == nil {
-                notifier.cancelConnectionLost()
+            if wasDown || lastState != .connected, let key = currentKey {
+                notifier.cancelConnectionLost(cooler: key)
+                if lost[key] != nil {
+                    lost[key] = nil
+                    saveLost()
+                }
             }
             return
         }
@@ -241,15 +261,12 @@ public final class AlertCoordinator {
         // for a long gap, so that stretch restarts if the radio stays off for more than five
         // minutes.
         if state == .bluetoothOff || state == .unauthorized {
-            if lostBox != nil {
-                lostBox = nil
-                notifier.cancelConnectionLost()
-            }
+            let hadDrop = linkDown
             if linkDown {
                 linkDown = false
                 engine.reconnected(at: now)
-                notifier.cancelConnectionLost()
             }
+            if hadDrop || !lost.isEmpty { cancelEveryLost() }
             engine.pause(at: now)
             return
         }
@@ -332,13 +349,26 @@ public final class AlertCoordinator {
 
     // MARK: Output
 
+    /// The address key of the cooler in use.
+    private var currentKey: String? { connection.savedFridge?.key }
+
     private func post(_ alerts: [Alert]) {
-        for alert in alerts { notifier.post(alert) }
+        for alert in alerts { notifier.post(alert, cooler: currentKey) }
     }
 
     private func scheduleConnectionLostIfPending() {
-        guard let deadline = engine.connectionLostDeadline else { return }
-        notifier.scheduleConnectionLost(at: deadline)
+        guard let deadline = engine.connectionLostDeadline, let key = currentKey else { return }
+        lost[key] = deadline
+        saveLost()
+        notifier.scheduleConnectionLost(at: deadline, cooler: key)
+    }
+
+    /// Withdraws every pending connection-lost notification, of every saved cooler.
+    private func cancelEveryLost() {
+        for cooler in connection.savedFridges { notifier.cancelConnectionLost(cooler: cooler.key) }
+        notifier.cancelConnectionLost()
+        lost = [:]
+        saveLost()
     }
 
     // MARK: Storage
@@ -348,6 +378,15 @@ public final class AlertCoordinator {
             return Set(AlertKind.allCases)
         }
         return Set(stored.compactMap(AlertKind.init(rawValue:)))
+    }
+
+    private func saveLost() {
+        defaults.set(lost.mapValues { $0.timeIntervalSince1970 }, forKey: Self.lostKey)
+    }
+
+    private static func loadLost(from defaults: UserDefaults) -> [String: Date] {
+        let stored = defaults.dictionary(forKey: lostKey) as? [String: Double] ?? [:]
+        return stored.mapValues { Date(timeIntervalSince1970: $0) }
     }
 
     private static func save(_ enabled: Set<AlertKind>, to defaults: UserDefaults) {
