@@ -4,6 +4,12 @@
     "%@ har ikke tilgang til Bluetooth" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ doesn't have access to Bluetooth"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15,6 +21,12 @@
     "%@, %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26,6 +38,12 @@
     "Appen trenger Bluetooth for å koble til kjøleboksen. Gi tilgang i Innstillinger." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app needs Bluetooth to connect to the cooler. Allow access in Settings."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +55,12 @@
     "Bluetooth er av" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth is off"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -48,6 +72,12 @@
     "Boksen svarer ikke. Enten er en annen app koblet til den, eller den er av eller for langt unna. Appen prøver videre." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler isn't responding. Either another app is connected to it, or it's switched off or too far away. The app keeps trying."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -59,6 +89,12 @@
     "Boksen tar bare én tilkobling om gangen. Lukk produsentens app og andre apper som er koblet til den, og sjekk at 12 V-uttaket har strøm." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler accepts only one connection at a time. Close the manufacturer's app and any other apps connected to it, and check that the 12 V socket has power."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -70,6 +106,12 @@
     "Fant %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found %@"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,6 +123,12 @@
     "Finn kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find your cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -92,6 +140,12 @@
     "Frakoblet. Prøver å koble til igjen …" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected. Trying to reconnect …"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -103,6 +157,12 @@
     "Funnet i nærheten" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found nearby"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -114,6 +174,12 @@
     "Ingen tilgang til Bluetooth" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No access to Bluetooth"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -125,6 +191,12 @@
     "Kjøleboks T3-01" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler T3-01"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -136,6 +208,12 @@
     "Kobler til …" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting …"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -147,6 +225,12 @@
     "Opptatt eller utenfor rekkevidde" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy or out of range"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -158,6 +242,12 @@
     "Ser du den ikke?" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can't see it?"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -169,6 +259,12 @@
     "Slå på Bluetooth i Kontrollsenter eller Innstillinger, så finner appen kjøleboksen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on Bluetooth in Control Center or Settings so the app can find the cooler."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -180,6 +276,12 @@
     "Slå på boksen og hold telefonen i nærheten." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch on the cooler and keep your phone close."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -191,6 +293,12 @@
     "Søk på nytt" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search again"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -202,6 +310,12 @@
     "Søker etter kjølebokser …" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching for coolers …"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -213,6 +327,12 @@
     "Tilkoblet" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -224,6 +344,12 @@
     "Velg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +361,12 @@
     "Velger denne kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selects this cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -246,6 +378,12 @@
     "middels signal" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "medium signal"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -257,6 +395,12 @@
     "sterkt signal" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "strong signal"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -268,6 +412,12 @@
     "svakt signal" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weak signal"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -279,6 +429,12 @@
     "Åpne Innstillinger" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",

@@ -4,6 +4,12 @@
     "Appen kobler ikke til boksen igjen før du velger en boks på nytt." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app won't reconnect to the cooler until you choose one again."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15,6 +21,12 @@
     "Avbryt" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26,6 +38,12 @@
     "Diagnostikk" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +55,12 @@
     "Fint når du har lagt inn varm mat eller drikke" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Handy after you've put in warm food or drinks"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -48,6 +72,12 @@
     "For eksempel hvis 12 V-uttaket slår seg av" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example if the 12 V socket switches off"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -59,6 +89,12 @@
     "Glem denne kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget this cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -70,6 +106,12 @@
     "Glem kjøleboksen?" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forget the cooler?"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,6 +123,12 @@
     "Hurtigvalg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick picks"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -92,6 +140,12 @@
     "Innstillinger" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -103,6 +157,12 @@
     "Kildekode" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source code"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -114,6 +174,12 @@
     "Kjøleboksen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -125,6 +191,12 @@
     "Lisens" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "License"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -136,6 +208,12 @@
     "Live Activities er slått av for %@. Slå dem på i Innstillinger for å se nedkjølingen på låseskjermen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are turned off for %@. Turn them on in Settings to follow the cool-down on the Lock Screen."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -147,6 +225,12 @@
     "Live Activity under nedkjøling" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activity while cooling down"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -158,6 +242,12 @@
     "Låseskjerm" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lock Screen"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -169,6 +259,12 @@
     "Modell" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -180,6 +276,12 @@
     "Navn" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -191,6 +293,12 @@
     "Navn på hurtigvalg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quick pick name"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -202,6 +310,12 @@
     "Når temperaturen er 3 °C over målet i 10 min" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the temperature is 3 °C above target for 10 min"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -213,6 +327,12 @@
     "Om appen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -221,9 +341,32 @@
         }
       }
     },
+    "T3-01" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T3-01"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T3-01"
+          }
+        }
+      }
+    },
     "T3-01 · protokoll v%lld" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "T3-01 · protocol v%lld"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +378,12 @@
     "Temperatur for %@" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temperature for %@"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -246,6 +395,12 @@
     "Tilbakestill til standard" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset to defaults"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -257,6 +412,12 @@
     "Tilkobling" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -268,6 +429,12 @@
     "Varsle hvis det blir for varmt" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert if it gets too warm"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -279,6 +446,12 @@
     "Varsle hvis forbindelsen brytes" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert if the connection drops"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -290,6 +463,12 @@
     "Varsle når målet er nådd" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alert when the target is reached"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -301,6 +480,12 @@
     "Varsler" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -312,6 +497,12 @@
     "Varsler er slått av for %@. Slå dem på i Innstillinger, ellers får du ikke beskjed." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alerts are turned off for %@. Turn them on in Settings, or you won't be notified."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -323,6 +514,12 @@
     "Versjon" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -334,6 +531,12 @@
     "Viser temperaturen på låseskjermen mens boksen kjøler ned" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the temperature on the Lock Screen while the cooler cools down"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -345,6 +548,12 @@
     "Åpne Innstillinger" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",

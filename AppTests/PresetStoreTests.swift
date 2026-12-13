@@ -16,7 +16,12 @@ struct PresetStoreTests {
 
         let store = PresetStore(defaults: defaults)
 
-        #expect(store.presets.map(\.name) == ["Drikke", "Kjøl", "Frys"])
+        // The names follow the language the app runs in, so compare with the catalog, not a literal.
+        #expect(store.presets.map(\.name) == [
+            String(localized: "Drikke", table: "Main"),
+            String(localized: "Kjøl", table: "Main"),
+            String(localized: "Frys", table: "Main"),
+        ])
         #expect(store.presets.map(\.targetC) == [6, 2, -18])
     }
 

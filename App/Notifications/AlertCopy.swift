@@ -2,7 +2,7 @@ import FridgeAlerts
 import FridgeProtocol
 import Foundation
 
-/// The Norwegian words for the alert notifications, from `Alerts.xcstrings`.
+/// The words for the alert notifications, in the language the app runs in, from `Alerts.xcstrings`.
 enum AlertCopy {
     /// The String Catalog with the notification texts.
     private static let table = "Alerts"

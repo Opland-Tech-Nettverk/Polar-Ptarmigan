@@ -5,6 +5,12 @@
       "comment" : "Body of the too-warm alert. First the current temperature, then how many degrees it is above the target.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld °C, %2$lld degrees above target for the last 10 minutes."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -17,6 +23,12 @@
       "comment" : "Body of the connection-lost alert.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has been out of reach for over 5 minutes."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -29,6 +41,12 @@
       "comment" : "Title of the too-warm alert.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler is too warm"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41,6 +59,12 @@
       "comment" : "Title of the target-reached alert.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler has reached its target"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -53,6 +77,12 @@
       "comment" : "Title of the connection-lost alert.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lost contact with the cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -65,6 +95,12 @@
       "comment" : "Body of the target-reached alert. The value is the current temperature.",
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %lld °C."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",

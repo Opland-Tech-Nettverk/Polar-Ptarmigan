@@ -299,7 +299,9 @@ struct SettingsView: View {
 
     /// "T3-01 · protokoll v1", or just "T3-01" while the protocol version is not known.
     private var modelText: String {
-        guard let number = ModelLine.protocolNumber(connection.status?.version) else { return "T3-01" }
+        guard let number = ModelLine.protocolNumber(connection.status?.version) else {
+            return String(localized: "T3-01", table: "Settings")
+        }
         return String(localized: "T3-01 · protokoll v\(number)", table: "Settings")
     }
 

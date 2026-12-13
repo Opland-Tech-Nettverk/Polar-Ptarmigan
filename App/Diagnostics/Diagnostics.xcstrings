@@ -4,6 +4,12 @@
     "%@ byte" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bytes"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -15,6 +21,12 @@
     "Appversjon" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App version"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26,6 +38,12 @@
     "Bare les – boksen har ingen kanal for kommandoer" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only – the cooler has no command channel"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -37,6 +55,12 @@
     "Bare les – boksen svarte ikke på kommandoer" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read-only – the cooler didn't respond to commands"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -48,6 +72,12 @@
     "Bekreftet" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmed"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -59,6 +89,12 @@
     "Bluetooth er av" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth is off"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -70,6 +106,12 @@
     "Bluetooth er ikke tillatt" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bluetooth is not allowed"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,6 +123,12 @@
     "Boks" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cooler"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -92,6 +140,12 @@
     "Boksen bekreftet ikke endringen. Sjekk modusen på boksen. Hvis den ikke endret seg, stemmer trolig ikke MAC-adressen fra navnet." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler didn't confirm the change. Check the mode on the cooler. If it didn't change, the MAC address taken from the name is probably wrong."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -103,6 +157,12 @@
     "Boksen har ingen kanal for kommandoer, så ingenting ble sendt. Feilen er ikke MAC-adressen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler has no command channel, so nothing was sent. The MAC address is not the problem."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -114,6 +174,12 @@
     "Boksen har ingen kanal for kommandoer. Da hjelper det ikke å teste MAC-adressen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler has no command channel, so testing the MAC address won't help."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -125,6 +191,12 @@
     "Boksen kan stå i %@. Sjekk modusen på boksen og sett den tilbake om nødvendig." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cooler may be left in %@. Check the mode on the cooler and set it back if needed."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -136,6 +208,12 @@
     "Bytter til motsatt modus og tilbake igjen, og sjekker at boksen følger med. Da vet vi at MAC-adressen fra navnet stemmer." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switches to the opposite mode and back again, and checks that the cooler follows. That tells us the MAC address taken from the name is correct."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -147,6 +225,12 @@
     "Del logg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share log"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -158,6 +242,12 @@
     "Den delte loggen har hele adressen. Send den bare privat til utvikleren." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shared log contains the full address. Only send it privately to the developer."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -169,6 +259,12 @@
     "Den delte loggen viser bare de siste fire sifrene i adressen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shared log shows only the last four digits of the address."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -180,6 +276,12 @@
     "Diagnostikk" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -191,6 +293,12 @@
     "En annen test pågår." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another test is in progress."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -202,6 +310,12 @@
     "Forbindelsen ble brutt under testen. Prøv igjen når boksen er tilkoblet." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection dropped during the test. Try again when the cooler is connected."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -213,6 +327,12 @@
     "Frakoblet, kobler til igjen" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disconnected, reconnecting"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -224,6 +344,12 @@
     "Ikke bekreftet ennå" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not confirmed yet"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -235,6 +361,12 @@
     "Ingen boks valgt" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cooler selected"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -246,6 +378,12 @@
     "Ingen oppføringer ennå." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No entries yet."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -257,6 +395,12 @@
     "Koble til boksen først." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the cooler first."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -268,6 +412,12 @@
     "Kobler til" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -279,6 +429,12 @@
     "Logg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -290,6 +446,12 @@
     "MAC-adresse" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MAC address"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -301,6 +463,12 @@
     "Opptatt eller utenfor rekkevidde" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busy or out of range"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -312,6 +480,12 @@
     "Protokollversjon" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protocol version"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -323,6 +497,12 @@
     "Ptarmigan diagnostikklogg" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ptarmigan diagnostics log"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -334,6 +514,12 @@
     "Satt tilbake til %@ … bekreftet etter en stund ✓" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored %@ … confirmed after a while ✓"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -345,6 +531,12 @@
     "Satt tilbake til %@ … bekreftet ✓" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored %@ … confirmed ✓"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -356,6 +548,12 @@
     "Satt tilbake til %@ … ikke bekreftet ✗" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored %@ … not confirmed ✗"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -367,6 +565,12 @@
     "Sendte %@ … bekreftet etter en stund ✓" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent %@ … confirmed after a while ✓"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -378,6 +582,12 @@
     "Sendte %@ … bekreftet ✓" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent %@ … confirmed ✓"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -389,6 +599,12 @@
     "Sendte %@ … ikke bekreftet ✗" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent %@ … not confirmed ✗"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -400,6 +616,12 @@
     "Statusen fra denne boksen viser ikke modus, så testen kan ikke bekreftes." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The status from this cooler doesn't show the mode, so the test can't be confirmed."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -411,6 +633,12 @@
     "Styring" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -422,6 +650,12 @@
     "Styring bekreftet – MAC-adressen er riktig" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control confirmed – the MAC address is correct"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -433,6 +667,12 @@
     "Søker etter bokser" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching for coolers"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -444,6 +684,12 @@
     "Ta med full adresse" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include full address"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -455,6 +701,12 @@
     "Test styring" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test control"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -466,6 +718,12 @@
     "Testen kan ikke avgjøres: boksen sender ikke statusendringer, så en endring kan ha blitt oversett. Sjekk modusen på boksen og prøv igjen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test is inconclusive: the cooler doesn't send status changes, so a change may have been missed. Check the mode on the cooler and try again."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -477,6 +735,12 @@
     "Testen sendte ingenting: statusen viste allerede den nye modusen. Prøv igjen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test sent nothing: the status already showed the new mode. Try again."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -488,6 +752,12 @@
     "Tester …" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testing …"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -499,6 +769,12 @@
     "Tilkoblet" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -510,6 +786,12 @@
     "Tilkobling" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -521,6 +803,12 @@
     "Tilstand" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "State"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -532,6 +820,12 @@
     "Trykk «Del logg» under og send loggen, så kan feilen finnes." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap “Share log” below and send the log so the problem can be found."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -543,6 +837,12 @@
     "Ukjent (ingen status ennå)" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown (no status yet)"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -554,6 +854,12 @@
     "Ukjent oppbygging (versjonsbyte %@)" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown layout (version byte %@)"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -565,6 +871,12 @@
     "Venter på første status fra boksen." : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for the first status from the cooler."
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -576,6 +888,12 @@
     "hendelse" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "event"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -587,6 +905,12 @@
     "inn" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "in"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
@@ -598,6 +922,12 @@
     "ut" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "out"
+          }
+        },
         "nb" : {
           "stringUnit" : {
             "state" : "translated",
