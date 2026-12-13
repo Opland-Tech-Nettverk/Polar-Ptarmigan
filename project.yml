@@ -46,6 +46,14 @@ targets:
       path: Generated/Ptarmigan-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        # Version and build number come from MARKETING_VERSION and CURRENT_PROJECT_VERSION in
+        # Config/Base.xcconfig (overridable in Config/Local.xcconfig). Without these keys XcodeGen
+        # writes the fixed values 1.0 and 1. The widget uses the same two, so they always match.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The app has no network code and no cryptography of its own, so it is exempt from the
+        # export-compliance question. Without the key App Store Connect asks it for every build.
+        ITSAppUsesNonExemptEncryption: false
         # The languages the app is translated into; the base (nb) text is in this file and the
         # translations are in App/InfoPlist.xcstrings. The catalogs' source language and the
         # project's development language are nb, but a device in any other language gets English.
@@ -54,7 +62,10 @@ targets:
           - nb
           - en
         PtarmiganAppGroup: group.$(PTARMIGAN_BUNDLE_PREFIX)
-        UILaunchScreen: {}
+        # A dark launch screen: the app is dark only, and the plain system background would flash
+        # white on a phone in light mode. The colour (#0B0F15) is the LaunchBackground color set.
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: $(PTARMIGAN_BUNDLE_PREFIX)
@@ -87,6 +98,9 @@ targets:
       path: Generated/PtarmiganWidget-Info.plist
       properties:
         CFBundleDisplayName: Ptarmigan
+        # Same version and build number as the app (see the app target).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations:
           - nb

@@ -18,6 +18,20 @@ DEVELOPMENT_TEAM = ABCDE12345
 
 `PTARMIGAN_BUNDLE_PREFIX` defaults to `net.opland.ptarmigan`. The app uses it as its bundle ID, the widget uses `<prefix>.widget`, and the App Group is `group.<prefix>`. Xcode registers these for your team when automatic signing is on.
 
+## Version and build number
+
+The app and its widget always share one version and one build number, set in `Config/Base.xcconfig`:
+
+- `MARKETING_VERSION` is the version people see (for example `1.0.0`). Change it for a new release.
+- `CURRENT_PROJECT_VERSION` is the build number. App Store Connect and TestFlight accept an upload only if its build number is higher than every earlier upload of the same version, so raise it by one for each upload (`1`, `2`, `3`, and so on).
+
+Set the build number in one of these ways (no need to regenerate the project):
+
+- Commit the new number in `Config/Base.xcconfig`, which keeps the history in git.
+- Or put it in the git-ignored `Config/Local.xcconfig`, which overrides the tracked value on your machine only: `CURRENT_PROJECT_VERSION = 2`.
+
+The build checks that the app and the widget report the same version and build number, and that both contain a privacy manifest (`PrivacyInfo.xcprivacy`). The manifest lists why the app reads UserDefaults (the App Group it shares with the widget, and its own settings). Add an entry if a change starts using another API that Apple lists as requiring a reason.
+
 ## Requirements
 
 - A Mac with Xcode 26 and XcodeGen.

@@ -14,7 +14,7 @@
 
 Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets you set the temperature, cooling mode and battery protection from a calm, native iOS app. It talks to the cooler directly: no cloud, no account, no tracking.
 
-> **Status:** early development (version 0.1.0). The app is not on the App Store or TestFlight, and the licence does not allow redistributing it, so you build it yourself and install it on your own iPhone; see [Install on your own iPhone](#install-on-your-own-iphone). It has been tried on one real T3-01; see [Tested so far](#tested-so-far).
+> **Status:** version 1.0, pre-release. A TestFlight beta is coming; until then the app is not on the App Store or TestFlight, and the licence does not allow redistributing it, so you build it yourself and install it on your own iPhone; see [Install on your own iPhone](#install-on-your-own-iphone). It has been tried on one real T3-01; see [Tested so far](#tested-so-far).
 
 ## What it does
 
@@ -144,7 +144,7 @@ The cooler's Bluetooth module also exposes a vendor service for firmware updates
 ## Tested so far
 
 - **Automated:** the protocol code, alert rules, cool-down estimator, Bluetooth connection logic (against a fake Bluetooth central), main screen logic, quick picks, settings and the Live Activity rules have unit tests. See [Testing](#testing).
-- **On a real cooler:** on one T3-01, temperature, ECO/MAX, battery protection, notifications, the home screen and Lock Screen widgets and the Live Activity have been confirmed to work (2026-12-13). This also confirmed that the address taken from the advertised name is right. The only thing not yet exercised on a real cooler is exporting the diagnostics log.
+- **On a real cooler:** on one T3-01, temperature, ECO/MAX, battery protection, notifications, the home screen and Lock Screen widgets and the Live Activity have been confirmed to work (2026-12-13). This also confirmed that the address taken from the advertised name is right. The cooler menu and adding a cooler were also checked on the device (2026-12-13). The only thing not yet exercised on a real cooler is exporting the diagnostics log.
 
 ## How the protocol works
 
@@ -243,7 +243,7 @@ cd FridgeKit
 swift test
 ```
 
-The protocol tests also run on Linux (`swift test --filter FridgeProtocolTests`); the Bluetooth tests need macOS. The app's own tests run with `xcodebuild test` on the `Ptarmigan` scheme against an iPhone simulator, without Bluetooth.
+All FridgeKit tests, including the Bluetooth connection logic (which runs against a fake central), also run on Linux: `scripts/docker-test.sh` runs them in a container. Only the CoreBluetooth adapter is Apple-only. The app's own tests run with `xcodebuild test` on the `Ptarmigan` scheme against an iPhone simulator, without Bluetooth.
 
 CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the package on macOS, plus an iOS build and the app tests, on every pull request.
 
@@ -256,9 +256,9 @@ CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the
 - [x] Diagnostics and the on-device control test
 - [x] Widget and Live Activity
 - [x] English translation
+- [x] Support for several coolers in one app
+- [x] Real screenshots in this README
 - [ ] Exercise the diagnostics log export on a real cooler
-- [ ] Support for several coolers in one app, planned for 1.0
-- [ ] Real screenshots in this README
 
 ## Brand
 

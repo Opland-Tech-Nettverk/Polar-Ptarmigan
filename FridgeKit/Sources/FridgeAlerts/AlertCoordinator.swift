@@ -147,11 +147,14 @@ public final class AlertCoordinator {
             if !saved.contains(key) { notifier.cancelConnectionLost(cooler: key) }
             lost[key] = nil
         }
-        // A notification left by an earlier run is moot if the box is already back. The one of
-        // an older version of the app has no cooler in its identifier.
+        // One-time cleanup: builds from before several coolers were supported scheduled one
+        // connection-lost notification with no cooler in its identifier. This version never uses
+        // that identifier, so one left behind (also while the cooler is not connected) is withdrawn
+        // at every launch rather than firing for a cooler nobody can tell.
+        notifier.cancelConnectionLost()
+        // A notification left by an earlier run is moot if the box is already back.
         if connection.state == .connected, let key = currentKey {
             notifier.cancelConnectionLost(cooler: key)
-            notifier.cancelConnectionLost()
             lost[key] = nil
         }
         saveLost()

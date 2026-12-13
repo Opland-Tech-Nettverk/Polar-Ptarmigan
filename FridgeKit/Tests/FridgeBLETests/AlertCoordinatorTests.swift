@@ -653,6 +653,20 @@ struct AlertCoordinatorTests {
         #expect(h.center.pending.isEmpty)
     }
 
+    @Test func theKeylessNotificationOfAnOlderBuildIsWithdrawnAtStartEvenWhenNotConnected() async throws {
+        let h = Harness()
+        // Saved earlier, but the radio is off and nothing is connected after the relaunch.
+        try await h.center.add(LocalNotification(identifier: plainLostID, title: "t", body: "b", delay: 300))
+        #expect(h.connection.state != .connected)
+
+        let again = AlertCoordinator(
+            connection: h.connection, notifier: h.notifier, defaults: h.defaults, clock: h.clock
+        )
+        again.start()
+        await h.settle()
+        #expect(h.center.pending[plainLostID] == nil)
+    }
+
     @Test func aDeliveredNotificationIsRemovedWhenTheBoxIsBack() async {
         let h = Harness()
         h.connect()
