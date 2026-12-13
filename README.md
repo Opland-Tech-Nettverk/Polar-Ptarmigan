@@ -228,7 +228,6 @@ CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the
 - [x] English translation
 - [ ] Exercise the diagnostics log export on a real cooler
 - [ ] Support for several coolers in one app, planned for 1.0
-
 - [ ] Real screenshots in this README
 
 ## Brand
