@@ -15,6 +15,10 @@ struct RootView: View {
 
     init(services: AppServices) {
         self.services = services
+        #if DEBUG
+        // Demo mode can start on a later screen (for the screenshots).
+        _path = State(initialValue: DemoMode.initialRoute)
+        #endif
     }
 
     enum Route: Hashable {
