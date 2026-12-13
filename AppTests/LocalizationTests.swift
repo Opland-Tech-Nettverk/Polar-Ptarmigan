@@ -47,6 +47,6 @@ struct LocalizationTests {
         #expect(english.localizedString(forKey: "Mistet kontakten med kjøleboksen", value: nil, table: "Alerts")
             == "Lost contact with the cooler")
         #expect(english.localizedString(forKey: "Kjøler ned", value: nil, table: "Main") == "Cooling down")
-        #expect(english.localizedString(forKey: "Batterivern", value: nil, table: "Main") == "Battery protection")
+        #expect(english.localizedString(forKey: "Batterivern", value: nil, table: "Main") == "Battery Protection")
     }
 }
