@@ -29,7 +29,7 @@ Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets yo
   - **Too warm:** the cooler has been at least 3 °C above its target for 10 minutes.
   - **Target reached:** the cooler reached the temperature you just asked for.
   - **Lost contact:** the cooler was cooling when the connection dropped and has been out of reach for more than 5 minutes.
-- **Widget.** A home screen widget (small) and Lock Screen widgets (circular, rectangular and inline) show the last known temperature and target, and how old the reading is.
+- **Widget.** A home screen widget (small) and Lock Screen widgets (circular, rectangular and inline) show the last known temperature and target. The home screen and rectangular widgets also say how old the reading is.
 - **Live Activity while it cools down.** When you change the temperature or mode in the app and the cooler is more than 1 °C above the target, a Live Activity follows the cool-down on the Lock Screen and in the Dynamic Island. It shows an estimate of the time left once the fall is steady enough to estimate (at least three readings over four minutes). It ends when the target is reached, after 8 hours, or when the cooler has been out of reach for more than 5 minutes. It can be switched off in Settings.
 - **Hidden diagnostics.** See [Diagnostics](#diagnostics).
 - **Private by design.** No network access, no analytics and no third-party libraries. See [Privacy](#privacy).
@@ -91,11 +91,11 @@ The page shows:
 - **State:** connection, saved cooler, protocol version, whether control is confirmed, and the app version.
 - **Test control ("Test styring"):** the cooler's address is derived from its advertised name, and commands only work if that derivation is right. The test switches to the opposite cooling mode, waits for the cooler to report it, and switches back. If the cooler follows, control is confirmed. The test only ever sends the cooling-mode command (`05`).
 - **Log:** the most recent frames in both directions, with times and hex bytes, plus connection events.
-- **Share log:** exports the log as plain text. By default the cooler's address is masked: only the last four hex digits are kept, and the address bytes inside outgoing command frames are hidden. A switch on the page includes the full address if you choose to; do that only for a private report.
+- **Share log:** exports the log as plain text. The page itself shows everything, including the full address; only the shared log is masked. By default the shared log keeps only the last four hex digits of the cooler's address, and in outgoing command frames it hides the first four address bytes and the checksum. The "Ta med full adresse" (include full address) switch on the page lifts the masking; use it only for a private report.
 
 ## Safety
 
-The cooler's Bluetooth module also exposes a vendor service for firmware updates (its UUID starts with `53616D70`, and it is known as the "SampleAppDemo" service). Writing the wrong bytes there could damage the box, so Polar Ptarmigan is built with hard limits:
+The cooler's Bluetooth module also exposes a vendor service for firmware updates (the "SampleAppDemo" service; its UUID starts with `53616D70`, which spells "Samp…" in ASCII). The app never writes to it. Writing the wrong bytes there could damage the box, so Polar Ptarmigan is built with hard limits:
 
 - It only ever writes to the single command characteristic of the cooler service.
 - It only ever sends three commands: **set temperature** (`03`), **battery protection** (`04`) and **cooling mode** (`05`). The command type has no case for anything else, and the Bluetooth layer accepts commands, never raw bytes.
@@ -109,6 +109,7 @@ The cooler's Bluetooth module also exposes a vendor service for firmware updates
 - What it stores stays on your iPhone, in the app's storage and in the App Group shared with its widget: the saved cooler (name and address), your quick picks, settings and the last reading for the widget.
 - A diagnostics log leaves the app only when you tap Share log, and it masks the cooler's address unless you choose otherwise.
 - Bluetooth is used only to talk to the cooler. The app looks for names starting with `SZ_SNM` and ignores other devices.
+- The "GitHub" link in Settings opens this repository in Safari, and only when you tap it.
 
 ## Tested so far
 
@@ -174,7 +175,9 @@ A command frame carries the command byte, its value bytes, and then the cooler's
 |---|---|---|
 | `03` | `TT 00 00` | Set target temperature `TT` (signed byte, °C; the two `00` bytes are the unused second zone and the unit, °C) |
 | `04` | `00` / `01` / `02` | Battery protection low / medium / high |
-| `05` | `03` / `04` | Cooling mode MAX / ECO |
+| `05` | `03` / `04` | Cooling mode MAX / ECO (older firmware: `00` / `01`, i.e. `05 00` and `05 01`) |
+
+On older firmware, which the cooler reveals through the `00` / `01` mode values in its status, the app first sends `05 00` (switch to MAX) before a temperature change while the cooler is in ECO.
 
 The device address is taken from the advertised name: the 12 hex digits after `SZ_SNM`. iOS does not reveal Bluetooth addresses, so the app relies on this. It held on the one T3-01 tried so far, and the diagnostics page can check it on yours with a harmless mode command.
 
@@ -199,7 +202,7 @@ You need a Mac with **Xcode 26**, [XcodeGen](https://github.com/yonaskolb/XcodeG
 3. Generate the Xcode project from `project.yml`: `brew install xcodegen`, then `xcodegen generate`.
 4. Open `Ptarmigan.xcodeproj` and run the `Ptarmigan` scheme on your iPhone.
 
-See [docs/building.md](docs/building.md) for the details. The repository holds no real team or bundle IDs.
+See [docs/building.md](docs/building.md) for the details. The repository holds no team ID; the default bundle ID prefix can be overridden in `Config/Local.xcconfig`.
 
 ## Testing
 
@@ -212,7 +215,7 @@ swift test
 
 The protocol tests also run on Linux (`swift test --filter FridgeProtocolTests`); the Bluetooth tests need macOS. The app's own tests run with `xcodebuild test` on the `Ptarmigan` scheme against an iPhone simulator, without Bluetooth.
 
-CI runs three jobs on every pull request: the protocol tests on Linux, the whole package on macOS, and an iOS build plus the app tests on macOS.
+CI runs the protocol tests on Linux, and the Bluetooth tests and the rest of the package on macOS, plus an iOS build and the app tests, on every pull request.
 
 ## Roadmap
 
