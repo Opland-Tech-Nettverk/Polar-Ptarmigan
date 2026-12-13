@@ -71,3 +71,19 @@ jobs:
           [ -n "$DEST" ] || DEST=$(pick '^ +iPhone')
           test -n "$DEST" || { echo "no iPhone simulator found"; echo "$LIST"; exit 1; }
           xcodebuild -scheme Ptarmigan -destination "id=$DEST" CODE_SIGNING_ALLOWED=NO test
+      - name: Release build has no demo mode
+        run: |
+          # Demo mode (the README screenshots) must exist in Debug builds only. Build both and look
+          # for its launch argument in the app: found in Debug (so the check can find it), absent
+          # from Release.
+          for CONFIG in Debug Release; do
+            xcodebuild -scheme Ptarmigan -configuration "$CONFIG" \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath "build/$CONFIG" CODE_SIGNING_ALLOWED=NO build
+          done
+          grep -rl --binary-files=text "PtarmiganDemo" build/Debug/Build/Products/Debug-iphonesimulator/Ptarmigan.app \
+            || { echo "the check cannot find demo mode in the Debug build"; exit 1; }
+          if grep -rl --binary-files=text "PtarmiganDemo" build/Release/Build/Products/Release-iphonesimulator/Ptarmigan.app; then
+            echo "demo mode is in the Release build"
+            exit 1
+          fi

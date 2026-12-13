@@ -209,6 +209,7 @@ struct MainContent: View {
             Button(action: actions.addCooler) {
                 Label { Text(mainText("Legg til kjøleboks")) } icon: { Image(systemName: "plus") }
             }
+            .accessibilityIdentifier("main.addCooler")
         } label: {
             HStack(spacing: 6) {
                 coolerNameText
@@ -225,6 +226,7 @@ struct MainContent: View {
         }
         .accessibilityLabel(coolerNameText)
         .accessibilityHint(Text(mainText("Bytter kjøleboks eller legger til en ny")))
+        .accessibilityIdentifier("main.coolerMenu")
     }
 
     private var coolerNameText: Text {
@@ -236,6 +238,8 @@ struct MainContent: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 ConnectionBadge(link: state.link)
+                    // One line while it fits; if not, the other layout in `header` takes over.
+                    .fixedSize(horizontal: true, vertical: false)
                 settingsButton
             }
         }
@@ -251,6 +255,7 @@ struct MainContent: View {
         .buttonBorderShape(.circle)
         .controlSize(.large)
         .accessibilityLabel(Text(mainText("Innstillinger")))
+        .accessibilityIdentifier("main.settings")
     }
 
     // MARK: Notes

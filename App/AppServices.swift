@@ -1,6 +1,7 @@
 import FridgeAlerts
 import FridgeBLE
 import SwiftUI
+import WidgetKit
 
 /// The objects that live as long as the process: the one connection to the box, the quick
 /// picks, the alerts, and what the widget and the Live Activity show. `PtarmiganApp` creates
@@ -21,24 +22,62 @@ final class AppServices {
     let snapshots: SnapshotPublisher
     let liveActivity: LiveActivityController
     /// Kept so the notification center's delegate is not released.
-    private let notificationCenter: SystemNotificationCenter
+    private let notificationCenter: any NotificationCenterProviding
 
-    init() {
+    /// The app's own services: real Bluetooth, real notifications, the App Group's defaults.
+    convenience init() {
+        #if DEBUG
+        if DemoMode.isActive {
+            self.init(demo: DemoEnvironment.make())
+            return
+        }
+        #endif
         let connection = FridgeConnection()
-        let center = SystemNotificationCenter()
+        self.init(
+            connection: connection,
+            notificationCenter: SystemNotificationCenter(),
+            defaults: FridgeConnection.appGroupDefaults(),
+            activityHost: nil,
+            snapshotStore: SnapshotStore.appGroup(),
+            reloadWidgets: { WidgetCenter.shared.reloadAllTimelines() }
+        )
+    }
+
+    #if DEBUG
+    /// Demo mode (Debug builds only): nothing real is touched, and nothing reaches the widget.
+    private convenience init(demo: DemoEnvironment) {
+        self.init(
+            connection: demo.connection,
+            notificationCenter: demo.notificationCenter,
+            defaults: demo.defaults,
+            activityHost: demo.activityHost,
+            snapshotStore: SnapshotStore(defaults: demo.defaults),
+            reloadWidgets: {}
+        )
+    }
+    #endif
+
+    private init(
+        connection: FridgeConnection,
+        notificationCenter: any NotificationCenterProviding,
+        defaults: UserDefaults,
+        activityHost: (any CoolingActivityHost)?,
+        snapshotStore: SnapshotStore?,
+        reloadWidgets: @escaping () -> Void
+    ) {
         // An alert names the cooler it is about while more than one is saved.
         let notifier = Notifier(
-            center: center,
+            center: notificationCenter,
             text: { alert in AlertCopy.text(for: alert, cooler: CoolerNaming.mentionedName(in: connection)) }
         )
-        let alerts = AlertCoordinator(connection: connection, notifier: notifier)
+        let alerts = AlertCoordinator(connection: connection, notifier: notifier, defaults: defaults)
         self.connection = connection
-        self.presets = PresetStore()
-        self.notificationCenter = center
+        self.presets = PresetStore(defaults: defaults)
+        self.notificationCenter = notificationCenter
         self.notifier = notifier
         self.alerts = alerts
-        self.snapshots = SnapshotPublisher(connection: connection)
-        self.liveActivity = LiveActivityController(connection: connection)
+        self.snapshots = SnapshotPublisher(connection: connection, store: snapshotStore, reloadWidgets: reloadWidgets)
+        self.liveActivity = LiveActivityController(connection: connection, defaults: defaults, host: activityHost)
         alerts.start()
         snapshots.start()
         liveActivity.start()

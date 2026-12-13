@@ -303,6 +303,7 @@ private struct FridgeRow: View {
         .accessibilityHint("Velger denne kjøleboksen")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onChoose)
+        .accessibilityIdentifier("connect.fridge")
     }
 }
 

@@ -1,0 +1,67 @@
+name: Screenshots
+
+# The README screenshots: the app runs in demo mode (a pretend radio and made-up coolers) on a
+# fixed iPhone simulator, in Norwegian and in English. The pictures are uploaded as an artifact;
+# nothing is committed from here. To refresh the README, download the artifact and copy the
+# files into docs/images/screenshots/.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: screenshots (iOS simulator)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Boot the simulator
+        run: |
+          # A fixed device: iPhone 17, on the newest iOS 26 runtime the runner has.
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available iPhone | grep -E '^ +iPhone 17 \(' | grep -Eo '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' | head -1)
+          test -n "$UDID" || { echo "no iPhone 17 simulator found"; exit 1; }
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          # A clean status bar: 9:41, full battery, Wi-Fi and cellular bars, no carrier name.
+          xcrun simctl status_bar "$UDID" override \
+            --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --operatorName "" \
+            --batteryState charged --batteryLevel 100
+      - name: Take the screenshots
+        run: >-
+          xcodebuild -scheme PtarmiganScreenshots
+          -destination "id=$UDID"
+          -resultBundlePath build/Screenshots.xcresult
+          -parallel-testing-enabled NO
+          CODE_SIGNING_ALLOWED=NO test
+      - name: Export the pictures
+        if: ${{ !cancelled() }}
+        run: python3 scripts/export-screenshots.py build/Screenshots.xcresult build/screenshots --height 1300
+      - name: Upload the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: error
+      - name: Upload the test result
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: screenshots-xcresult
+          path: build/Screenshots.xcresult

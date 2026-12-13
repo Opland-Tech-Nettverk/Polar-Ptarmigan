@@ -116,6 +116,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).tests
         GENERATE_INFOPLIST_FILE: YES
+  PtarmiganScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: ScreenshotTests
+    dependencies:
+      - target: Ptarmigan
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(PTARMIGAN_BUNDLE_PREFIX).screenshots
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Ptarmigan
 schemes:
   Ptarmigan:
     build:
@@ -127,3 +140,14 @@ schemes:
       config: Debug
       targets:
         - PtarmiganTests
+  # The README screenshots: UI tests against the app in demo mode (Debug builds only). Run by
+  # the Screenshots workflow; the normal tests and CI do not use this scheme.
+  PtarmiganScreenshots:
+    build:
+      targets:
+        Ptarmigan: all
+        PtarmiganScreenshots: [test]
+    test:
+      config: Debug
+      targets:
+        - PtarmiganScreenshots
