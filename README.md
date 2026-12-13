@@ -37,24 +37,48 @@ Polar Ptarmigan reads your cooler's status over Bluetooth Low Energy and lets yo
 
 The interface is available in Norwegian Bokmål and English. The app follows the system language, and other languages fall back to English. Text lives in String Catalogs, so more languages can be added.
 
-## Design mock-ups
+## Screenshots
 
-These are design mock-ups, not screenshots of the running app. They will be replaced with real screenshots.
+Taken automatically from the app running in demo mode, with made-up coolers and readings (see [Building](docs/building.md#screenshots)).
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/images/connect.png" alt="Find your cooler: scanning, a cooler found nearby, and a hint about single connections" width="200"></td>
-    <td align="center" width="25%"><img src="docs/images/main.png" alt="Main screen: current 1 °C, target 2 °C, presets, ECO / MAX and battery protection" width="200"></td>
-    <td align="center" width="25%"><img src="docs/images/settings.png" alt="Settings: alerts, presets and cooler details" width="200"></td>
-    <td align="center" width="25%"><img src="docs/images/lockscreen.png" alt="Lock Screen widget, Live Activity and a too-warm alert" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/en/01-main.png" alt="Main screen: current 6 °C, target 4 °C, quick picks, ECO / MAX and battery protection" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/en/02-switch-cooler.png" alt="The cooler menu with two saved coolers and a way to add one" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/en/03-choose-cooler.png" alt="Find your cooler: a cooler found nearby, and a hint about single connections" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/en/04-settings.png" alt="Settings: alerts, Live Activity, quick picks and coolers" width="200"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Find your cooler</b><br>First run only</sub></td>
-    <td align="center"><sub><b>Main screen</b><br>Temperature, presets, mode, protection</sub></td>
-    <td align="center"><sub><b>Settings</b><br>Alerts, presets, cooler info</sub></td>
-    <td align="center"><sub><b>Lock Screen</b><br>Widget, Live Activity, alert</sub></td>
+    <td align="center"><sub><b>Main screen</b><br>Temperature, quick picks, mode, protection</sub></td>
+    <td align="center"><sub><b>Switch cooler</b><br>Tap the name to switch or add</sub></td>
+    <td align="center"><sub><b>Find your cooler</b><br>Scan and pick</sub></td>
+    <td align="center"><sub><b>Settings</b><br>Alerts, quick picks, coolers</sub></td>
   </tr>
 </table>
+
+<details>
+<summary>Norsk (Norwegian)</summary>
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/images/screenshots/nb/01-main.png" alt="Hovedskjermen: nå 6 °C, mål 4 °C, hurtigvalg, ECO / MAX og batterivern" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/nb/02-switch-cooler.png" alt="Kjøleboksmenyen med to lagrede kjølebokser og en måte å legge til en ny" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/nb/03-choose-cooler.png" alt="Finn kjøleboksen: en kjøleboks funnet i nærheten og et tips om at boksen bare tar én tilkobling" width="200"></td>
+    <td align="center" width="25%"><img src="docs/images/screenshots/nb/04-settings.png" alt="Innstillinger: varsler, Live Activity, hurtigvalg og kjølebokser" width="200"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Hovedskjerm</b><br>Temperatur, hurtigvalg, modus, batterivern</sub></td>
+    <td align="center"><sub><b>Bytt kjøleboks</b><br>Trykk på navnet for å bytte eller legge til</sub></td>
+    <td align="center"><sub><b>Finn kjøleboksen</b><br>Søk og velg</sub></td>
+    <td align="center"><sub><b>Innstillinger</b><br>Varsler, hurtigvalg, kjølebokser</sub></td>
+  </tr>
+</table>
+
+</details>
+
+The Lock Screen widget and the Live Activity are not part of the automated screenshots. This is a design mock-up of them, not a screenshot of the running app:
+
+<p align="center"><img src="docs/images/lockscreen.png" alt="Design mock-up: Lock Screen widget, Live Activity and a too-warm alert" width="200"></p>
 
 ## Supported coolers
 
@@ -86,6 +110,11 @@ On first launch the app asks for Bluetooth permission (needed to talk to the coo
 ## Diagnostics
 
 Diagnostics is a hidden page for checking that a cooler works with the app and for sending a useful report when it does not. Open Settings and tap the model line (for example "T3-01 · protocol v1") five times quickly. VoiceOver users get a "Diagnostics" action on the same line.
+
+<p align="center">
+  <img src="docs/images/screenshots/en/05-diagnostics.png" alt="Diagnostics: state, test control and the log" width="220">
+  <img src="docs/images/screenshots/nb/05-diagnostics.png" alt="Diagnostikk: tilstand, test av styring og loggen" width="220">
+</p>
 
 The page shows:
 

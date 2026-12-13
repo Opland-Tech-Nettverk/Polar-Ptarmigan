@@ -38,3 +38,15 @@ The app is in Norwegian Bokmål (`nb`, the source language) and English (`en`), 
 A device set to any other language gets English: the catalogs' source language is `nb`, but `CFBundleDevelopmentRegion` in the app's and the widget's Info.plist is `en`, which is the language iOS falls back to when none of the device's languages match.
 
 When you add a string, give it both an `nb` and an `en` value. CI runs `python3 scripts/check-localizations.py`, which fails if a key lacks either one or if a translation has different format specifiers (`%@`, `%lld`) than the Norwegian text. To run it yourself: `python3 scripts/check-localizations.py`.
+
+## Screenshots
+
+The pictures in the README are taken by a UI test, not by hand.
+
+- **Demo mode** runs the app on a pretend Bluetooth radio with two made-up coolers, a made-up status (6 °C now, 4 °C target, MAX, medium battery protection) and a short made-up diagnostics log. It never uses real Bluetooth, notifications or permission prompts. It is switched on with the launch argument `-PtarmiganDemo` (and `-PtarmiganDemoRoute settings` or `diagnostics` to start on that screen), and it only exists in Debug builds: the code is inside `#if DEBUG`, and CI checks that a Release build contains no trace of it.
+- **`PtarmiganScreenshots`** (XCUITest, in `ScreenshotTests/`) launches the app in demo mode in Norwegian and in English and attaches the main screen, the cooler menu, the screen for adding a cooler, settings and diagnostics to the test result.
+- The **Screenshots** workflow runs it on an iPhone 17 simulator (status bar set to 9:41, full battery), turns the attachments into PNG files with `scripts/export-screenshots.py` and uploads them as the `screenshots` artifact. It runs when started by hand and on release tags (`v*`), never on a pull request, and it commits nothing.
+
+To refresh the README pictures, run the workflow, download the artifact and copy its `en/` and `nb/` folders into `docs/images/screenshots/`.
+
+To try demo mode yourself, run the `Ptarmigan` scheme in a simulator with `-PtarmiganDemo` under Arguments Passed On Launch.
