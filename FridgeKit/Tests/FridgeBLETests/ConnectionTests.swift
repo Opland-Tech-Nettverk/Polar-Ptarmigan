@@ -873,6 +873,8 @@ private final class Harness {
         h.connection.isInBackground = { true }
         h.central.setState(.poweredOn)
         for failure in 1...8 {
+            // Each attempt waits a while for the cooler before it fails.
+            h.clock.advance(by: 3)
             h.central.failToConnect()
             // Every failure leaves exactly one new request open, the sixth and later too.
             #expect(h.central.count(.connect(fridgeID)) == 1 + failure)
@@ -882,6 +884,87 @@ private final class Harness {
         #expect(notes.filter { $0 == "in the background: connecting again at once" }.count == 5)
         #expect(notes.filter { $0.contains("keeping one connection request open") }.count == 1)
         #expect(!h.central.events.contains(.cancel(fridgeID)))
+    }
+
+    @Test func instantFailuresInBackgroundStopAndWaitForTheApp() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.connection.isInBackground = { true }
+        h.central.setState(.poweredOn)
+        // Every request fails the moment it is made. The cooler advertises no service, so the
+        // app cannot hand the search to a background scan: after five it stops asking.
+        for _ in 0..<FridgeConnection.instantFailureLimit { h.central.failToConnect() }
+        #expect(h.central.count(.connect(fridgeID)) == FridgeConnection.instantFailureLimit)
+        #expect(h.connection.isBackgroundReconnectPaused)
+        #expect(h.connection.log.last?.note
+            == "in the background: connecting fails at once; waiting until the app is opened")
+        h.clock.advance(by: 600)
+        #expect(h.central.count(.connect(fridgeID)) == FridgeConnection.instantFailureLimit)
+
+        // Opening the app asks again.
+        h.connection.isInBackground = { false }
+        h.connection.appDidBecomeActive()
+        #expect(h.central.count(.connect(fridgeID)) == FridgeConnection.instantFailureLimit + 1)
+        // The pause stays visible in Diagnostics until a link comes up.
+        #expect(h.connection.isBackgroundReconnectPaused)
+        h.central.becomeReady()
+        #expect(!h.connection.isBackgroundReconnectPaused)
+    }
+
+    @Test func slowFailuresKeepReconnecting() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.connection.isInBackground = { true }
+        h.central.setState(.poweredOn)
+        // Four instant failures, then one that waited: the count starts over.
+        for _ in 0..<4 { h.central.failToConnect() }
+        h.clock.advance(by: FridgeConnection.instantFailureWindow)
+        h.central.failToConnect()
+        for _ in 0..<4 { h.central.failToConnect() }
+        #expect(!h.connection.isBackgroundReconnectPaused)
+        #expect(h.central.count(.connect(fridgeID)) == 10)
+
+        // Requests that wait for the cooler are made again every time, however many fail.
+        for _ in 0..<20 {
+            h.clock.advance(by: 30)
+            h.central.failToConnect()
+        }
+        #expect(h.central.count(.connect(fridgeID)) == 30)
+        #expect(!h.connection.isBackgroundReconnectPaused)
+    }
+
+    @Test func forgottenCoolerGetsNoBackgroundConnect() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        h.connection.isInBackground = { true }
+        h.connection.forget()
+        let connects = h.central.count(.connect(fridgeID))
+        // Late reports about the forgotten cooler, and going to the background, ask for nothing.
+        h.central.failToConnect()
+        h.central.disconnect()
+        h.connection.appDidEnterBackground()
+        h.clock.advance(by: 600)
+        #expect(h.central.count(.connect(fridgeID)) == connects)
+    }
+
+    @Test func bluetoothOffOnEnteringBackgroundDoesNotLoop() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        h.central.failToConnect()  // a retry waits on its timer
+        h.central.setState(.poweredOff)
+        h.connection.isInBackground = { true }
+        h.connection.appDidEnterBackground()
+        h.central.failToConnect()
+        h.central.disconnect()
+        h.clock.advance(by: 600)
+        #expect(h.central.count(.connect(fridgeID)) == 1)
+        #expect(h.connection.state == .bluetoothOff)
+
+        // Bluetooth back on: one request, as at launch.
+        h.central.setState(.poweredOn)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
     }
 
     @Test func goingToBackgroundReplacesTheRetryTimerWithAConnect() {

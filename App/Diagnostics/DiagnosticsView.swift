@@ -53,7 +53,9 @@ struct DiagnosticsView: View {
             row("Styring", DiagnosticsLabels.control(connection.control, reason: connection.readOnlyReason))
             row(
                 "Bakgrunnsoppdatering",
-                DiagnosticsLabels.backgroundUpdates(state: connection.state, isPollingStatus: connection.isPollingStatus))
+                DiagnosticsLabels.backgroundUpdates(
+                    state: connection.state, isPollingStatus: connection.isPollingStatus,
+                    reconnectPaused: connection.isBackgroundReconnectPaused))
             row("Appversjon", Self.appVersion)
         }
         .modifier(DiagnosticsCard())
@@ -268,6 +270,7 @@ struct DiagnosticsView: View {
                 mac: connection.savedFridge?.mac,
                 entries: connection.log,
                 isPollingStatus: connection.isPollingStatus,
+                isBackgroundReconnectPaused: connection.isBackgroundReconnectPaused,
                 includeFullAddress: includeFullAddress
             )
         }

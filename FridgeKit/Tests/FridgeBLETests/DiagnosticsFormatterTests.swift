@@ -197,6 +197,10 @@ private func entry(
         #expect(export(.connected, polling: true)
             .contains("Background updates: not possible (the cooler sends no notifications)"))
         #expect(export(.connecting, polling: false).contains("Background updates: unknown until connected"))
+        let paused = DiagnosticsFormatter.exportText(
+            appVersion: "1", state: .connecting, status: nil, control: .unverified, readOnlyReason: nil,
+            boxName: nil, mac: nil, entries: [], isBackgroundReconnectPaused: true, timeZone: utc)
+        #expect(paused.contains("Background updates: paused (connecting fails at once; waits until the app is opened)"))
     }
 
     @Test func fullHexShowsAllTwelveDigits() {

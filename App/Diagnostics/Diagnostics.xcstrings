@@ -912,6 +912,24 @@
         }
       }
     },
+    "Tilkobling feiler straks – venter til appen åpnes" : {
+      "comment" : "Diagnostics value: in the background, connecting to the cooler failed at once again and again, so the app stopped trying until it is opened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting fails at once – waits until the app is opened"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilkobling feiler straks – venter til appen åpnes"
+          }
+        }
+      }
+    },
     "Tilstand" : {
       "extractionState" : "manual",
       "localizations" : {
