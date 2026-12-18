@@ -192,6 +192,8 @@ private final class Harness {
         let harness = Harness()
         harness.connected()
         harness.central.deliver(maxStatus)
+        // The box answers reads, so the link stays up while the test waits it out.
+        harness.central.readAnswer = maxStatus
 
         let task = Task { await harness.test.run() }
         await harness.runTimeouts()

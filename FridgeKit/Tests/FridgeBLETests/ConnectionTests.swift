@@ -57,6 +57,9 @@ final class FakeCentral: BLECentral {
     var known: Set<UUID> = []
     /// Whether connected boxes expose a writable command characteristic.
     var writable = true
+    /// What a status read on the current link returns, at once. `nil`: reads go unanswered, as
+    /// on a link that has gone quiet. A new link starts with none.
+    var readAnswer: [UInt8]?
     private(set) var events: [Event] = []
 
     var writes: [FridgeCommand] {
@@ -74,7 +77,10 @@ final class FakeCentral: BLECentral {
     }
     func connect(_ peripheral: UUID) { events.append(.connect(peripheral)) }
     func cancelConnection(_ peripheral: UUID) { events.append(.cancel(peripheral)) }
-    func readStatus(_ peripheral: UUID) { events.append(.readStatus(peripheral)) }
+    func readStatus(_ peripheral: UUID) {
+        events.append(.readStatus(peripheral))
+        if let readAnswer { delegate?.centralDidReceive(readAnswer, from: .statusRead, peripheral: peripheral) }
+    }
     func subscribe(_ peripheral: UUID) { events.append(.subscribe(peripheral)) }
     func canWrite(_ peripheral: UUID) -> Bool { writable }
     func write(_ command: FridgeCommand, mac: MacAddress, to peripheral: UUID) {
@@ -92,7 +98,10 @@ final class FakeCentral: BLECentral {
     func advertise(_ name: String?, id: UUID = fridgeID, rssi: Int = -60) {
         delegate?.centralDidDiscover(Advertisement(id: id, name: name, rssi: rssi))
     }
-    func becomeReady(_ id: UUID = fridgeID) { delegate?.centralDidConnect(id) }
+    func becomeReady(_ id: UUID = fridgeID) {
+        readAnswer = nil
+        delegate?.centralDidConnect(id)
+    }
     func failToConnect(_ id: UUID = fridgeID) { delegate?.centralDidFailToConnect(id) }
     func disconnect(_ id: UUID = fridgeID) { delegate?.centralDidDisconnect(id) }
     func fail(_ operation: BLEOperation, id: UUID = fridgeID) {
@@ -126,7 +135,8 @@ final class ManualClock: ConnectionClock {
     }
 
     /// Moves time forward without running anything, as if the app had been suspended.
-    /// Actions that fell due stay queued; do not `advance` afterwards.
+    /// Actions that fell due stay queued; the next `advance` runs them late, at the time it is
+    /// then, as the system does when a suspended app resumes.
     func skip(by seconds: TimeInterval) {
         now = now.addingTimeInterval(seconds)
     }
@@ -136,7 +146,8 @@ final class ManualClock: ConnectionClock {
         let end = now.addingTimeInterval(seconds)
         while let next = items.filter({ !$0.isCancelled && $0.due <= end }).min(by: { $0.due < $1.due }) {
             items.removeAll { $0 === next }
-            now = next.due
+            // An action that fell due during a `skip` runs late; time never goes back.
+            now = max(now, next.due)
             next.action()
         }
         now = end
@@ -194,14 +205,24 @@ private final class Harness {
     }
 
     /// Sends `command` to a box that never answers, running every timeout.
+    /// Time only moves while the send waits, so the link does not go quiet for long enough to
+    /// be checked in between.
     func sendUnanswered(_ command: FridgeCommand) async -> SendResult {
-        let task = Task { await connection.send(command) }
+        let finished = sendsFinished
+        let task = Task {
+            let result = await self.connection.send(command)
+            self.sendsFinished += 1
+            return result
+        }
         for _ in 0..<10 {
             for _ in 0..<200 { await Task.yield() }
+            if sendsFinished > finished { break }
             clock.advance(by: 5)
         }
         return await task.value
     }
+
+    private var sendsFinished = 0
 }
 
 // MARK: Scanning and connecting
@@ -566,6 +587,181 @@ private final class Harness {
         #expect(!h.connection.hasFreshStatus)
         h.central.deliver(statusFrame(current: 8, target: 4))
         #expect(h.connection.hasFreshStatus)
+    }
+
+    @Test func theTimeOfTheStatusStaysWithIt() {
+        let h = Harness()
+        h.connected()
+        #expect(h.connection.statusReceivedAt == nil)
+        h.clock.advance(by: 3)
+        let received = h.clock.now
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        #expect(h.connection.statusReceivedAt == received)
+
+        // The kept status keeps its time while the link is down ...
+        h.central.disconnect()
+        h.clock.advance(by: 120)
+        #expect(h.connection.status != nil)
+        #expect(h.connection.statusReceivedAt == received)
+        // ... and a new link starts without either.
+        h.central.becomeReady()
+        #expect(h.connection.statusReceivedAt == nil)
+    }
+
+    // MARK: Staying fresh after the app was away
+
+    @Test func refreshesWhenBecomingActive() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        let reads = h.central.count(.readStatus(fridgeID))
+
+        // Back from a while in the background: the status is read at once.
+        h.clock.skip(by: 600)
+        h.connection.appDidBecomeActive()
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+
+        // The box answers, so the link is kept.
+        h.central.deliver(statusFrame(current: 6, target: 4), from: .statusRead)
+        #expect(h.connection.status?.currentC == 6)
+        #expect(h.connection.statusReceivedAt == h.clock.now)
+        h.clock.advance(by: FridgeConnection.checkTimeout + 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.connection.state == .connected)
+    }
+
+    @Test func reconnectsWhenNoStatusAfterBecomingActive() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        let received = h.connection.statusReceivedAt
+
+        // The system kept the link while the app was suspended, but nothing comes over it.
+        h.clock.skip(by: 600)
+        h.connection.appDidBecomeActive()
+        h.clock.advance(by: FridgeConnection.checkTimeout - 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.connection.state == .connected)
+
+        h.clock.advance(by: 1)
+        #expect(h.central.count(.cancel(fridgeID)) == 1)
+        #expect(h.connection.state == .disconnected(since: h.clock.now))
+        // The last numbers stay on screen with their time, so the app can say how old they are.
+        #expect(h.connection.status?.currentC == 9)
+        #expect(h.connection.statusReceivedAt == received)
+
+        // The system reports the drop: the link is opened again at once, and only once.
+        h.central.disconnect()
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+        h.clock.advance(by: 30)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+
+        // The fresh link reads the status and turns notifications on again.
+        let reads = h.central.count(.readStatus(fridgeID))
+        h.central.becomeReady()
+        #expect(h.connection.state == .connected)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+        #expect(h.central.count(.subscribe(fridgeID)) == 2)
+    }
+
+    @Test func becomingActiveStartsAWaitingRetryAtOnce() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        h.central.failToConnect()
+        h.clock.advance(by: 2)
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+
+        // The next try is four seconds away; coming back to the app does not wait for it.
+        h.connection.appDidBecomeActive()
+        #expect(h.central.count(.connect(fridgeID)) == 3)
+        h.clock.advance(by: 4)
+        #expect(h.central.count(.connect(fridgeID)) == 3)
+    }
+
+    @Test func watchdogReadsThenReconnectsWhenStatusStops() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4), from: .statusRead)
+        let reads = h.central.count(.readStatus(fridgeID))
+
+        // Notifications keep coming: nothing is read.
+        for _ in 0..<10 {
+            h.clock.advance(by: 30)
+            h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        }
+        #expect(h.central.count(.readStatus(fridgeID)) == reads)
+
+        // They stop. After `silenceLimit` the status is read ...
+        h.clock.advance(by: FridgeConnection.silenceLimit - 1)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads)
+        h.clock.advance(by: 1)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+        #expect(h.connection.log.last?.note?.contains("reading the status") == true)
+
+        // ... and when that goes unanswered too, the link is dropped and opened again.
+        h.clock.advance(by: FridgeConnection.checkTimeout - 1)
+        #expect(h.connection.state == .connected)
+        h.clock.advance(by: 1)
+        #expect(h.central.count(.cancel(fridgeID)) == 1)
+        if case .disconnected = h.connection.state {} else {
+            Issue.record("expected .disconnected, got \(h.connection.state)")
+        }
+
+        // The system never reports the drop: the link is opened again anyway.
+        h.clock.advance(by: FridgeConnection.retryDelay)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+        h.central.becomeReady()
+        #expect(h.connection.state == .connected)
+        #expect(h.central.count(.subscribe(fridgeID)) == 2)
+    }
+
+    @Test func watchdogKeepsAQuietLinkThatAnswersReads() {
+        let h = Harness()
+        h.connected()
+        // A box that holds its temperature may not notify at all, but it answers a read.
+        h.central.readAnswer = statusFrame(current: 4, target: 4)
+        h.clock.advance(by: 600)
+        #expect(h.connection.state == .connected)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.central.count(.readStatus(fridgeID)) == 1 + 13) // on connecting, then every 45 s
+    }
+
+    @Test func watchdogChecksALinkThatWentQuietWhileSuspended() {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        let reads = h.central.count(.readStatus(fridgeID))
+        // The timer was due long ago; it runs late, when the app runs again.
+        h.clock.skip(by: 3600)
+        h.clock.advance(by: 0)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+    }
+
+    @Test func restoredLinkReenablesNotifications() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        // The system relaunches the app in the background and hands back the link it kept.
+        h.central.restore([fridgeID])
+        h.central.setState(.poweredOn)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        // The adapter discovers an already connected peripheral again instead of connecting.
+        #expect(h.central.count(.connect(fridgeID)) == 1)
+
+        h.central.becomeReady()
+        #expect(h.connection.state == .connected)
+        #expect(h.central.count(.readStatus(fridgeID)) == 1)
+        #expect(h.central.count(.subscribe(fridgeID)) == 1)
+
+        // If notifications still do not come, the watchdog notices and starts over.
+        h.clock.advance(by: FridgeConnection.silenceLimit)
+        #expect(h.central.count(.readStatus(fridgeID)) == 2)
+        h.clock.advance(by: FridgeConnection.checkTimeout)
+        #expect(h.central.count(.cancel(fridgeID)) == 1)
+        h.central.disconnect()
+        h.central.becomeReady()
+        #expect(h.central.count(.subscribe(fridgeID)) == 2)
     }
 
     // MARK: Frames and log
@@ -933,8 +1129,10 @@ private final class Harness {
             .setTemperature(-30), .setTemperature(2), .setMode(.max, legacy: false), .setMode(.eco, legacy: false),
             .setProtection(.low), .setProtection(.medium), .setProtection(.high),
         ]
-        // Once with older firmware in ECO, once with newer firmware in MAX.
+        // Once with older firmware in ECO, once with newer firmware in MAX. The box answers
+        // reads but never takes a command, so the link stays up throughout.
         for status in [statusFrame(current: 9, target: 4, modeByte: 0x01), statusFrame(current: 9, target: 4)] {
+            h.central.readAnswer = status
             h.central.deliver(status)
             for command in commands {
                 _ = await h.sendUnanswered(command)

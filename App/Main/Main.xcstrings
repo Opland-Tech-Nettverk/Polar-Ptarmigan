@@ -486,6 +486,66 @@
         }
       }
     },
+    "Oppdatert for %lld min siden" : {
+      "comment" : "Under the status on the main screen, when the temperature shown is more than a minute old.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated %lld min ago"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oppdatert for %lld min siden"
+          }
+        }
+      }
+    },
+    "Oppdatert for %lld timer siden" : {
+      "comment" : "Under the status on the main screen, when the temperature shown is an hour old or more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Updated %lld hour ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Updated %lld hours ago"
+                }
+              }
+            }
+          }
+        },
+        "nb" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Oppdatert for %lld time siden"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Oppdatert for %lld timer siden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Over målet" : {
       "extractionState" : "manual",
       "localizations" : {

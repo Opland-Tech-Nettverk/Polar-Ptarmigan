@@ -27,6 +27,16 @@ struct MainLogicTests {
         #expect(MainMetrics.ringFraction(current: -6) == 0.5)
     }
 
+    @Test func readingAgeShowsOnceTheReadingIsAMinuteOld() {
+        let updated = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(ReadingAge.minutes(since: nil, now: updated) == nil)
+        #expect(ReadingAge.minutes(since: updated, now: updated) == nil)
+        #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(59)) == nil)
+        #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(60)) == 1)
+        #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(3 * 60 + 59)) == 3)
+        #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(2 * 3600)) == 120)
+    }
+
     @Test func badgeFollowsTheConnection() {
         #expect(LinkBadge(.connected) == .connected)
         #expect(LinkBadge(.connecting) == .connecting)

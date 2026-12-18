@@ -445,6 +445,8 @@ private final class Harness {
         h.central.becomeReady(idB)
         h.connection.switchTo(h.connection.savedFridges.first { $0.mac == mac(nameA) }!)
         h.central.becomeReady(idA)
+        // A quiet box that answers reads keeps its link.
+        h.central.readAnswer = statusFrame(current: 5, target: 4)
         h.clock.advance(by: 600)
         #expect(h.connection.savedFridge?.mac == mac(nameA))
         #expect(h.connection.state == .connected)

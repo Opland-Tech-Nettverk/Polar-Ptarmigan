@@ -30,6 +30,18 @@ struct LocalizationTests {
         #expect(spokenDegrees(3, locale: Locale(identifier: "nb")) == "3 grader")
     }
 
+    @Test func readingAgeFollowsTheLanguage() {
+        let english = Locale(identifier: "en")
+        let norwegian = Locale(identifier: "nb")
+        #expect(readingAgeText(minutes: 3, locale: english) == "Updated 3 min ago")
+        #expect(readingAgeText(minutes: 3, locale: norwegian) == "Oppdatert for 3 min siden")
+        #expect(readingAgeText(minutes: 59, locale: english) == "Updated 59 min ago")
+        #expect(readingAgeText(minutes: 60, locale: english) == "Updated 1 hour ago")
+        #expect(readingAgeText(minutes: 60, locale: norwegian) == "Oppdatert for 1 time siden")
+        #expect(readingAgeText(minutes: 150, locale: english) == "Updated 2 hours ago")
+        #expect(readingAgeText(minutes: 150, locale: norwegian) == "Oppdatert for 2 timer siden")
+    }
+
     @Test func bluetoothPermissionTextIsTranslated() throws {
         let key = "NSBluetoothAlwaysUsageDescription"
         #expect(try bundle(for: "en").localizedString(forKey: key, value: nil, table: "InfoPlist")

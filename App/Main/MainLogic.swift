@@ -81,6 +81,8 @@ struct MainState: Equatable {
     var coolerName: String?
     /// The saved coolers, for the menu behind the name.
     var coolers: [CoolerChoice] = []
+    /// When the numbers on screen arrived from the box.
+    var updatedAt: Date?
 
     var hasStatus: Bool { current != nil && target != nil }
 
@@ -114,6 +116,20 @@ struct MainState: Equatable {
     var isLive: Bool { link == .connected }
 
     var controlsEnabled: Bool { hasStatus && disabledReason == nil }
+}
+
+/// How old the reading on screen is, for the line under the status.
+enum ReadingAge {
+    /// A reading younger than this is current and gets no line.
+    static let showAfter: TimeInterval = 60
+
+    /// Whole minutes since `updated`, or `nil` while the reading is current or there is none.
+    static func minutes(since updated: Date?, now: Date) -> Int? {
+        guard let updated else { return nil }
+        let age = now.timeIntervalSince(updated)
+        guard age >= showAfter else { return nil }
+        return Int(age / 60)
+    }
 }
 
 enum MainMetrics {
