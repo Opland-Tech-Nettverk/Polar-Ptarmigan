@@ -862,17 +862,67 @@ private final class Harness {
         #expect(h.central.count(.connect(fridgeID)) == 3)
         #expect(h.connection.log.last?.note == "in the background: connecting again at once")
 
-        // Five in a row at most, so a cooler that fails at once cannot keep the app busy; then the
-        // retry waits for its timer ...
-        for _ in 0..<3 { h.central.failToConnect() }
-        #expect(h.central.count(.connect(fridgeID)) == 6)
-        h.central.failToConnect()
-        #expect(h.central.count(.connect(fridgeID)) == 6)
+        // No timer is left behind to run later.
+        h.clock.advance(by: 60)
+        #expect(h.central.count(.connect(fridgeID)) == 3)
+    }
 
-        // ... which back in the foreground does not have to run out.
-        h.connection.isInBackground = { false }
-        h.connection.appDidBecomeActive()
-        #expect(h.central.count(.connect(fridgeID)) == 7)
+    @Test func sixthBackgroundFailureStillLeavesAConnectOpen() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.connection.isInBackground = { true }
+        h.central.setState(.poweredOn)
+        for failure in 1...8 {
+            h.central.failToConnect()
+            // Every failure leaves exactly one new request open, the sixth and later too.
+            #expect(h.central.count(.connect(fridgeID)) == 1 + failure)
+        }
+        // Only the first five are logged one by one; then the log says it once.
+        let notes = h.connection.log.compactMap(\.note)
+        #expect(notes.filter { $0 == "in the background: connecting again at once" }.count == 5)
+        #expect(notes.filter { $0.contains("keeping one connection request open") }.count == 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+    }
+
+    @Test func goingToBackgroundReplacesTheRetryTimerWithAConnect() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        // In the foreground the failures back off on a timer: 2, 4, 8 s ...
+        h.central.failToConnect()
+        h.clock.advance(by: 2)
+        h.central.failToConnect()
+        h.clock.advance(by: 4)
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 3)
+
+        // ... and the app is suspended while the third retry waits. The timer would never run:
+        // the request is made at once instead.
+        h.connection.isInBackground = { true }
+        h.connection.appDidEnterBackground()
+        #expect(h.central.count(.connect(fridgeID)) == 4)
+        h.clock.advance(by: 8)
+        #expect(h.central.count(.connect(fridgeID)) == 4)
+
+        // The failures counted in the foreground do not use up the background's log budget.
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 5)
+        #expect(h.connection.log.last?.note == "in the background: connecting again at once")
+    }
+
+    @Test func goingToBackgroundDoesNotWaitForAReportedDrop() {
+        let h = Harness()
+        h.connected()
+        // The link went quiet in the foreground and was dropped on purpose; the system has not
+        // reported the drop yet when the app is suspended.
+        h.clock.advance(by: FridgeConnection.silenceLimit + FridgeConnection.checkTimeout)
+        #expect(h.central.count(.cancel(fridgeID)) == 1)
+        h.connection.isInBackground = { true }
+        h.connection.appDidEnterBackground()
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+        // Nothing is left on a timer.
+        h.clock.advance(by: 60)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
     }
 
     @Test func foregroundRetriesStillBackOff() {

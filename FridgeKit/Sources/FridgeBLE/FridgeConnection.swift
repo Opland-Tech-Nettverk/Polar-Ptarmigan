@@ -224,8 +224,9 @@ public final class FridgeConnection {
     public nonisolated static let maxSilenceLimit: TimeInterval = 180
     /// How long a check read may go unanswered before the link is dropped and opened again.
     public nonisolated static let checkTimeout: TimeInterval = 5
-    /// In the background a failed attempt is tried again at once (no timer runs while the app is
-    /// suspended), this many times in a row; after that the retry waits for the timer again.
+    /// In the background a failed attempt is always tried again at once: no timer runs while the
+    /// app is suspended, and only an open connection request can wake it. Each of the first this
+    /// many failures in a row is logged; after that one request is simply kept open.
     public nonisolated static let backgroundImmediateRetries = 5
     /// Info.plist key that holds the App Group identifier.
     public nonisolated static let appGroupInfoKey = "PtarmiganAppGroup"
@@ -929,13 +930,18 @@ public final class FridgeConnection {
     /// Tries `peripheral` again after a delay that grows with each failure.
     private func scheduleRetry(_ peripheral: UUID) {
         let failures = failureCounts[peripheral, default: 0]
-        if isInBackground(), failures < Self.backgroundImmediateRetries {
+        if isInBackground() {
             // No timer runs while the app is suspended, so a retry on a timer would wait until the
-            // app is opened. A connection request that is left open never times out, and the
-            // system wakes the app when the cooler answers it.
+            // app is opened. A connection request that is left open never times out, costs nothing
+            // while it waits, and the system wakes the app when the cooler answers it. So there is
+            // always one, however often the attempts fail.
             failureCounts[peripheral] = failures + 1
             retryTimers.removeValue(forKey: peripheral)?.cancel()
-            record(.event, [], note: "in the background: connecting again at once")
+            if failures < Self.backgroundImmediateRetries {
+                record(.event, [], note: "in the background: connecting again at once")
+            } else if failures == Self.backgroundImmediateRetries {
+                record(.event, [], note: "in the background: attempts keep failing; keeping one connection request open")
+            }
             central.connect(peripheral)
             return
         }
@@ -1074,6 +1080,20 @@ public final class FridgeConnection {
         recycling = nil
         recycleTimer?.cancel()
         recycleTimer = nil
+    }
+
+    /// Call when the app goes to the background. Timers stop running then, so a reconnect that
+    /// waits on one is turned into an open connection request now, which wakes the app when the
+    /// cooler answers. The count of failed attempts starts over.
+    public func appDidEnterBackground() {
+        guard central.state == .poweredOn else { return }
+        failureCounts = [:]
+        if let peripheral = recycling {
+            // The drop the app asked for has not been reported yet: do not wait for it.
+            endRecycling()
+            if attempts.contains(peripheral), connected == nil { central.connect(peripheral) }
+        }
+        retryNow()
     }
 
     /// Starts every reconnect that is waiting out a retry delay now, with the backoff reset.

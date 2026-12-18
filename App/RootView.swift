@@ -75,7 +75,12 @@ struct RootView: View {
         // Back in the foreground: the link may have gone quiet while the app was suspended, so
         // the connection reads the status at once and starts the link over if nothing answers.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { connection.appDidBecomeActive() }
+            switch phase {
+            case .active: connection.appDidBecomeActive()
+            // No timer runs once the app is suspended: a reconnect must not wait on one.
+            case .background: connection.appDidEnterBackground()
+            default: break
+            }
         }
         // Forgetting the box leaves the settings behind; the next box starts at the main screen.
         .onChange(of: connection.savedFridge == nil) { path = [] }
