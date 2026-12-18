@@ -1,6 +1,7 @@
 import FridgeAlerts
 import FridgeBLE
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// The objects that live as long as the process: the one connection to the box, the quick
@@ -33,6 +34,8 @@ final class AppServices {
         }
         #endif
         let connection = FridgeConnection()
+        // A Bluetooth wake runs the app in the background; retries and the log depend on it.
+        connection.isInBackground = { UIApplication.shared.applicationState == .background }
         self.init(
             connection: connection,
             notificationCenter: SystemNotificationCenter(),

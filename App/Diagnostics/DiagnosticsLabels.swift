@@ -33,6 +33,18 @@ enum DiagnosticsLabels {
         }
     }
 
+    /// Whether the widget and the Live Activity can follow the cooler while the app is in the
+    /// background: only notifications from the cooler wake the app; a status that has to be read
+    /// now and then cannot come while it is suspended.
+    static func backgroundUpdates(state: ConnectionState, isPollingStatus: Bool) -> String {
+        if isPollingStatus {
+            return String(localized: "Ikke mulig – boksen sender ikke varsler", table: "Diagnostics")
+        }
+        return state == .connected
+            ? String(localized: "Mulig – boksen sender varsler", table: "Diagnostics")
+            : String(localized: "Ukjent til boksen er tilkoblet", table: "Diagnostics")
+    }
+
     static func protocolVersion(_ status: FridgeStatus?) -> String {
         switch status?.version {
         case .v1: "v1"

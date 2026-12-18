@@ -224,6 +224,9 @@ public final class FridgeConnection {
     public nonisolated static let maxSilenceLimit: TimeInterval = 180
     /// How long a check read may go unanswered before the link is dropped and opened again.
     public nonisolated static let checkTimeout: TimeInterval = 5
+    /// In the background a failed attempt is tried again at once (no timer runs while the app is
+    /// suspended), this many times in a row; after that the retry waits for the timer again.
+    public nonisolated static let backgroundImmediateRetries = 5
     /// Info.plist key that holds the App Group identifier.
     public nonisolated static let appGroupInfoKey = "PtarmiganAppGroup"
 
@@ -280,6 +283,10 @@ public final class FridgeConnection {
     /// the hold of the test that came after it.
     @ObservationIgnored private var controlTestToken = 0
 
+    /// Whether the app runs in the background now. The app sets this; it decides how a failed
+    /// attempt is retried and whether received frames are logged with their spacing.
+    @ObservationIgnored public var isInBackground: @MainActor () -> Bool = { false }
+
     private let central: any BLECentral
     private let defaults: UserDefaults
     private let clock: any ConnectionClock
@@ -323,6 +330,8 @@ public final class FridgeConnection {
     @ObservationIgnored private var recycleTimer: (any ScheduledAction)?
     /// Links dropped and opened again in a row with no frame in between, for the watchdog's backoff.
     @ObservationIgnored private var recyclesInARow = 0
+    /// When the previous frame arrived on the current link, for the background log lines.
+    @ObservationIgnored private var lastFrameAt: Date?
     /// Failed attempts since the last successful connection, per peripheral, for the retry backoff.
     @ObservationIgnored private var failureCounts: [UUID: Int] = [:]
     /// Restored peripherals that are not saved coolers; cancelled once the radio is on.
@@ -920,6 +929,16 @@ public final class FridgeConnection {
     /// Tries `peripheral` again after a delay that grows with each failure.
     private func scheduleRetry(_ peripheral: UUID) {
         let failures = failureCounts[peripheral, default: 0]
+        if isInBackground(), failures < Self.backgroundImmediateRetries {
+            // No timer runs while the app is suspended, so a retry on a timer would wait until the
+            // app is opened. A connection request that is left open never times out, and the
+            // system wakes the app when the cooler answers it.
+            failureCounts[peripheral] = failures + 1
+            retryTimers.removeValue(forKey: peripheral)?.cancel()
+            record(.event, [], note: "in the background: connecting again at once")
+            central.connect(peripheral)
+            return
+        }
         let delay = min(Self.retryDelay * Double(1 << min(failures, 5)), Self.maxRetryDelay)
         failureCounts[peripheral] = failures + 1
         retryTimers[peripheral]?.cancel()
@@ -1286,6 +1305,7 @@ public final class FridgeConnection {
         // follows, the watchdog finds out.
         stopLinkChecks()
         lastHeard = clock.now
+        lastFrameAt = nil
         armWatchdog()
     }
 
@@ -1334,6 +1354,14 @@ public final class FridgeConnection {
                 record(.incoming, dropped, note: "rejected")
             case .frame(let frame):
                 record(.incoming, frame.encode())
+                if isInBackground() {
+                    // Shows how often the cooler really reports while the app is not on screen.
+                    let note = lastFrameAt.map {
+                        "in the background: frame \(Int(clock.now.timeIntervalSince($0).rounded())) s after the previous one"
+                    } ?? "in the background: first frame on this link"
+                    record(.event, [], note: note)
+                }
+                lastFrameAt = clock.now
                 // Any valid frame shows the link is alive.
                 lastHeard = clock.now
                 heardCount += 1
@@ -1365,7 +1393,7 @@ public final class FridgeConnection {
         guard peripheral == connected else { return }
         switch operation {
         case .subscribe:
-            record(.event, [], note: "notifications failed (\(message)); reading status every 15 s")
+            record(.event, [], note: "notifications failed (\(message)); reading status every 15 s; no updates while the app is in the background")
             isPollingStatus = true
             startPolling(peripheral)
         case .write:

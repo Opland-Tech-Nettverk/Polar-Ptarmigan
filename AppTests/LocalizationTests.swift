@@ -42,6 +42,17 @@ struct LocalizationTests {
         #expect(readingAgeText(minutes: 150, locale: norwegian) == "Oppdatert for 2 timer siden")
     }
 
+    @Test func backgroundUpdateRowIsTranslated() throws {
+        let english = try bundle(for: "en")
+        let norwegian = try bundle(for: "nb")
+        let key = "Ikke mulig – boksen sender ikke varsler"
+        #expect(english.localizedString(forKey: key, value: nil, table: "Diagnostics")
+            == "Not possible – the cooler sends no notifications")
+        #expect(norwegian.localizedString(forKey: key, value: nil, table: "Diagnostics") == key)
+        #expect(english.localizedString(forKey: "Bakgrunnsoppdatering", value: nil, table: "Diagnostics")
+            == "Background Updates")
+    }
+
     @Test func bluetoothPermissionTextIsTranslated() throws {
         let key = "NSBluetoothAlwaysUsageDescription"
         #expect(try bundle(for: "en").localizedString(forKey: key, value: nil, table: "InfoPlist")

@@ -187,6 +187,18 @@ private func entry(
             readOnlyReason: nil, boxName: name, mac: syntheticMac(), entries: entries, timeZone: utc))
     }
 
+    @Test func exportSaysWhetherBackgroundUpdatesArePossible() {
+        func export(_ state: ConnectionState, polling: Bool) -> String {
+            DiagnosticsFormatter.exportText(
+                appVersion: "1", state: state, status: nil, control: .unverified, readOnlyReason: nil,
+                boxName: nil, mac: nil, entries: [], isPollingStatus: polling, timeZone: utc)
+        }
+        #expect(export(.connected, polling: false).contains("Background updates: possible (notifications on)"))
+        #expect(export(.connected, polling: true)
+            .contains("Background updates: not possible (the cooler sends no notifications)"))
+        #expect(export(.connecting, polling: false).contains("Background updates: unknown until connected"))
+    }
+
     @Test func fullHexShowsAllTwelveDigits() {
         #expect(DiagnosticsFormatter.fullHex(syntheticMac()) == fullHex)
     }

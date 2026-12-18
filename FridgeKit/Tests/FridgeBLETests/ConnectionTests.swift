@@ -836,6 +836,75 @@ private final class Harness {
         #expect(h.central.count(.subscribe(fridgeID)) == 2)
     }
 
+    // MARK: In the background
+
+    @Test func backgroundDropKeepsAConnectionRequestOpen() {
+        let h = Harness()
+        h.connected()
+        h.connection.isInBackground = { true }
+        h.central.disconnect()
+        // No timer: the request stays open and the system wakes the app when the cooler is back.
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+    }
+
+    @Test func backgroundRetriesConnectAtOnce() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.connection.isInBackground = { true }
+        h.central.setState(.poweredOn)
+        #expect(h.central.count(.connect(fridgeID)) == 1)
+
+        // A failed attempt and a drop before the link was ready are tried again at once, as no
+        // timer runs while the app is suspended.
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+        h.central.disconnect()
+        #expect(h.central.count(.connect(fridgeID)) == 3)
+        #expect(h.connection.log.last?.note == "in the background: connecting again at once")
+
+        // Five in a row at most, so a cooler that fails at once cannot keep the app busy; then the
+        // retry waits for its timer ...
+        for _ in 0..<3 { h.central.failToConnect() }
+        #expect(h.central.count(.connect(fridgeID)) == 6)
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 6)
+
+        // ... which back in the foreground does not have to run out.
+        h.connection.isInBackground = { false }
+        h.connection.appDidBecomeActive()
+        #expect(h.central.count(.connect(fridgeID)) == 7)
+    }
+
+    @Test func foregroundRetriesStillBackOff() {
+        let h = Harness(savedFridge: true)
+        h.central.known.insert(fridgeID)
+        h.central.setState(.poweredOn)
+        h.central.failToConnect()
+        #expect(h.central.count(.connect(fridgeID)) == 1)
+        h.clock.advance(by: FridgeConnection.retryDelay)
+        #expect(h.central.count(.connect(fridgeID)) == 2)
+    }
+
+    @Test func backgroundFramesAreLoggedWithTheirSpacing() {
+        let h = Harness()
+        h.connected()
+        h.connection.isInBackground = { true }
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        #expect(h.connection.log.last?.note == "in the background: first frame on this link")
+        h.clock.advance(by: 37)
+        h.central.deliver(statusFrame(current: 8, target: 4, notify: true))
+        #expect(h.connection.log.last?.note == "in the background: frame 37 s after the previous one")
+        // Every frame still reaches the status, in the background as in the foreground.
+        #expect(h.connection.status?.currentC == 8)
+
+        // In the foreground the frames are logged as before, without the extra line.
+        h.connection.isInBackground = { false }
+        h.clock.advance(by: 10)
+        h.central.deliver(statusFrame(current: 7, target: 4, notify: true))
+        #expect(h.connection.log.last?.direction == .incoming)
+        #expect(h.connection.log.last?.note == nil)
+    }
+
     // MARK: Frames and log
 
     @Test func splitAndJoinedNotifications() {
@@ -903,6 +972,9 @@ private final class Harness {
         h.central.fail(.subscribe)
         #expect(h.connection.log.last?.direction == .event)
         #expect(h.connection.log.last?.note?.contains("notifications failed") == true)
+        // Polling cannot wake a suspended app, and the log says so.
+        #expect(h.connection.isPollingStatus)
+        #expect(h.connection.log.last?.note?.contains("no updates while the app is in the background") == true)
         h.clock.advance(by: 15)
         #expect(h.central.count(.readStatus(fridgeID)) == 2)
         h.clock.advance(by: 15)
