@@ -717,6 +717,78 @@ private final class Harness {
         #expect(h.central.count(.subscribe(fridgeID)) == 2)
     }
 
+    @Test func checkDoesNotRecycleWhileAWriteWaits() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+
+        // A check is running when the user changes the temperature; the box stays silent.
+        h.connection.appDidBecomeActive()
+        let task = Task { await h.connection.send(.setTemperature(2)) }
+        #expect(await settle { h.central.writes.count == 1 })
+
+        // The check times out while the write waits: the link is kept, and the write gets its retry.
+        h.clock.advance(by: FridgeConnection.checkTimeout)
+        #expect(await settle { h.central.writes.count == 2 })
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        h.clock.advance(by: FridgeConnection.confirmTimeout)
+        #expect(await task.value == .failed)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+
+        // Once the write is done and the box is still silent, the status is read once more ...
+        let reads = h.central.count(.readStatus(fridgeID))
+        h.clock.advance(by: FridgeConnection.confirmTimeout)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        // ... and only then is the link started over.
+        h.clock.advance(by: FridgeConnection.checkTimeout)
+        #expect(h.central.count(.cancel(fridgeID)) == 1)
+    }
+
+    @Test func checkKeepsALinkThatAnswersTheWrite() async {
+        let h = Harness()
+        h.connected()
+        h.central.deliver(statusFrame(current: 9, target: 4))
+        h.connection.appDidBecomeActive()
+        // The user changes the temperature just before the check would give up.
+        h.clock.advance(by: FridgeConnection.checkTimeout - 1)
+        let task = Task { await h.connection.send(.setTemperature(2)) }
+        #expect(await settle { h.central.writes.count == 1 })
+        h.clock.advance(by: 1)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        // A slow box: the change shows after the check's own wait has run out.
+        h.clock.advance(by: 1)
+        h.central.deliver(statusFrame(current: 9, target: 2, notify: true))
+        #expect(await task.value == .confirmed)
+        h.clock.advance(by: 30)
+        #expect(!h.central.events.contains(.cancel(fridgeID)))
+        #expect(h.connection.state == .connected)
+    }
+
+    @Test func repeatedRecyclesBackOff() {
+        let h = Harness()
+        h.connected()
+        // A link that comes up again and again but never carries a frame is checked after 45 s,
+        // then 90 s, then 180 s, and never less often than that.
+        for (round, limit) in [45.0, 90, 180, 180].enumerated() {
+            let reads = h.central.count(.readStatus(fridgeID))
+            h.clock.advance(by: limit - 1)
+            #expect(h.central.count(.readStatus(fridgeID)) == reads, "round \(round)")
+            h.clock.advance(by: 1)
+            #expect(h.central.count(.readStatus(fridgeID)) == reads + 1, "round \(round)")
+            h.clock.advance(by: FridgeConnection.checkTimeout)
+            #expect(h.central.count(.cancel(fridgeID)) == round + 1)
+            h.central.disconnect()
+            h.central.becomeReady()
+        }
+
+        // A frame starts the backoff over.
+        h.central.deliver(statusFrame(current: 9, target: 4, notify: true))
+        let reads = h.central.count(.readStatus(fridgeID))
+        h.clock.advance(by: FridgeConnection.silenceLimit)
+        #expect(h.central.count(.readStatus(fridgeID)) == reads + 1)
+    }
+
     @Test func watchdogKeepsAQuietLinkThatAnswersReads() {
         let h = Harness()
         h.connected()

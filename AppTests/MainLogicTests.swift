@@ -1,6 +1,7 @@
 import FridgeBLE
 import FridgeProtocol
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ptarmigan
 
@@ -35,6 +36,15 @@ struct MainLogicTests {
         #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(60)) == 1)
         #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(3 * 60 + 59)) == 3)
         #expect(ReadingAge.minutes(since: updated, now: updated.addingTimeInterval(2 * 3600)) == 120)
+    }
+
+    @Test func readingAgeIsRedrawnOnlyOnceTheReadingIsOld() {
+        let updated = Date(timeIntervalSince1970: 1_800_000_000)
+        let schedule = ReadingAgeSchedule(updatedAt: updated)
+        let fresh = Array(schedule.entries(from: updated.addingTimeInterval(10), mode: .normal).prefix(3))
+        #expect(fresh == [updated.addingTimeInterval(10), updated.addingTimeInterval(60), updated.addingTimeInterval(75)])
+        let old = Array(schedule.entries(from: updated.addingTimeInterval(300), mode: .normal).prefix(2))
+        #expect(old == [updated.addingTimeInterval(300), updated.addingTimeInterval(315)])
     }
 
     @Test func badgeFollowsTheConnection() {

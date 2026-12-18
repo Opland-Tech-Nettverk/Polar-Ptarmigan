@@ -332,10 +332,10 @@ struct MainContent: View {
     }
 
     /// "Updated 3 min ago" once the numbers are more than a minute old, so an old reading is
-    /// never taken for a current one. Redrawn every few seconds while it can change.
+    /// never taken for a current one. Redrawn every few seconds from then on, not before.
     @ViewBuilder private var readingAge: some View {
         if let updatedAt = state.updatedAt, state.hasStatus {
-            TimelineView(.periodic(from: updatedAt, by: 15)) { context in
+            TimelineView(ReadingAgeSchedule(updatedAt: updatedAt)) { context in
                 if let minutes = ReadingAge.minutes(since: updatedAt, now: context.date) {
                     Text(verbatim: readingAgeText(minutes: minutes))
                         .font(.caption)
@@ -437,6 +437,20 @@ struct MainContent: View {
             get: { state.protection },
             set: { if let level = $0, level != state.protection { actions.setProtection(level) } }
         )
+    }
+}
+
+/// When the age line is redrawn: once when the reading turns a minute old, then every
+/// `interval` seconds. A fresh reading is not redrawn for nothing.
+struct ReadingAgeSchedule: TimelineSchedule {
+    static let interval: TimeInterval = 15
+    let updatedAt: Date
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldSequence<Date, (Date?, Bool)> {
+        let shownFrom = updatedAt.addingTimeInterval(ReadingAge.showAfter)
+        return sequence(first: startDate) { date in
+            date < shownFrom ? shownFrom : date.addingTimeInterval(Self.interval)
+        }
     }
 }
 

@@ -582,7 +582,8 @@ struct AlertCoordinatorTests {
         h.connect()
         h.send(current: 6, target: 4)
         await h.settle()
-        // Four quiet minutes: no new status, the link is up.
+        // Four steady minutes with the link up: the box sends nothing new on its own and answers
+        // the connection's status reads with the same values.
         await h.advance(240)
         h.central.disconnect()
         await h.settle()
