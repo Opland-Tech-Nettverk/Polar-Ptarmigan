@@ -149,7 +149,10 @@ private final class Harness {
         central.becomeReady()
     }
 
+    /// The box reports a status, and answers a read on this link with it from then on, as a
+    /// real box does: the connection reads the status of a link that has been quiet for a while.
     func send(current: Int, target: Int) {
+        central.readAnswer = statusFrame(current: current, target: target)
         central.deliver(statusFrame(current: current, target: target))
     }
 
@@ -284,6 +287,7 @@ struct AlertCoordinatorTests {
 
         guard addSecondCooler(h) != nil else { return }
         h.central.deliver(statusFrame(current: 9, target: 6), id: otherID)
+        h.central.readAnswer = statusFrame(current: 9, target: 6)
         await h.settle()
         // The five minutes the first cooler was warm do not count for the second one.
         await h.advance(400)
@@ -578,7 +582,8 @@ struct AlertCoordinatorTests {
         h.connect()
         h.send(current: 6, target: 4)
         await h.settle()
-        // Four quiet minutes: no new status, the link is up.
+        // Four steady minutes with the link up: the box sends nothing new on its own and answers
+        // the connection's status reads with the same values.
         await h.advance(240)
         h.central.disconnect()
         await h.settle()

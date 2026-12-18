@@ -188,10 +188,12 @@ private final class Harness {
         #expect(harness.connection.control == .unverified)
     }
 
-    @Test func silentBoxGivesNotConfirmedAndMayLeaveNothingBehind() async {
+    @Test func boxThatIgnoresCommandsGivesNotConfirmedAndMayLeaveNothingBehind() async {
         let harness = Harness()
         harness.connected()
         harness.central.deliver(maxStatus)
+        // The box keeps answering reads with the mode it had, but never takes the command.
+        harness.central.readAnswer = maxStatus
 
         let task = Task { await harness.test.run() }
         await harness.runTimeouts()
@@ -207,6 +209,30 @@ private final class Harness {
         #expect(harness.connection.readOnlyReason == .unconfirmed)
         // The test can be run again.
         #expect(harness.test.availability == .ready)
+    }
+
+    @Test func checkDoesNotRecycleDuringControlTest() async {
+        let harness = Harness()
+        harness.connected()
+        harness.central.deliver(maxStatus)
+        let task = Task { await harness.test.run() }
+        #expect(await harness.settle { harness.central.writes.count == 1 })
+
+        // The app comes back while the test waits, and the box says nothing at all: the link is
+        // not cut under the test.
+        harness.connection.appDidBecomeActive()
+        for _ in 0..<60 where harness.test.outcome == nil {
+            harness.clock.advance(by: 1)
+            await harness.idle()
+            #expect(!harness.central.events.contains(.cancel(fridgeID)))
+        }
+        await task.value
+        #expect(harness.test.outcome == .notConfirmed)
+        #expect(harness.central.writes == [.setMode(.eco, legacy: false), .setMode(.eco, legacy: false)])
+
+        // Once the test is over, a link that stays silent is started over.
+        harness.clock.advance(by: 15)
+        #expect(harness.central.count(.cancel(fridgeID)) == 1)
     }
 
     @Test func nothingWrittenBecauseTheBoxAlreadyShowsTheNewModeIsNotInconclusive() async {

@@ -20,6 +20,15 @@ func spokenDegrees(_ celsius: Int, locale: Locale = .current) -> String {
     return String(localized: text)
 }
 
+/// "Updated 3 min ago", in hours from an hour on. `locale` is only for tests.
+func readingAgeText(minutes: Int, locale: Locale = .current) -> String {
+    var text = minutes < 60
+        ? mainText("Oppdatert for \(minutes) min siden")
+        : mainText("Oppdatert for \(minutes / 60) timer siden")
+    text.locale = locale
+    return String(localized: text)
+}
+
 extension LinkBadge {
     var title: LocalizedStringResource {
         switch self {

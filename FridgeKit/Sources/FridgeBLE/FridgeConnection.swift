@@ -213,6 +213,28 @@ public final class FridgeConnection {
     public nonisolated static let logLimit = 200
     /// While a write waits and notifications are down, the status is read this often.
     public nonisolated static let waitPollInterval: TimeInterval = 2
+    /// A connected link that has carried no frame for this long is checked with a status read.
+    /// How often the box notifies on its own is not documented, and a box that holds its
+    /// temperature may stay quiet, so the check is a read and not a reconnect: three missed
+    /// polls (`pollInterval`) of silence.
+    public nonisolated static let silenceLimit: TimeInterval = 45
+    /// Each time a quiet link is dropped and opened again and still nothing comes, the watchdog
+    /// waits twice as long before the next check, up to this. A frame starts it over at
+    /// `silenceLimit`.
+    public nonisolated static let maxSilenceLimit: TimeInterval = 180
+    /// How long a check read may go unanswered before the link is dropped and opened again.
+    public nonisolated static let checkTimeout: TimeInterval = 5
+    /// In the background a failed attempt is always tried again at once: no timer runs while the
+    /// app is suspended, and only an open connection request can wake it. Each of the first this
+    /// many failures in a row is logged; after that one request is simply kept open.
+    public nonisolated static let backgroundImmediateRetries = 5
+    /// A failure this soon after its connection request counts as instant: the request never
+    /// waited for the cooler, so asking again at once would only spin.
+    public nonisolated static let instantFailureWindow: TimeInterval = 2
+    /// After this many instant failures in a row in the background, no more requests are made
+    /// until the app is opened. The cooler only advertises its name, not a service, so iOS cannot
+    /// look for it in the background (a background scan needs a service to filter on).
+    public nonisolated static let instantFailureLimit = 5
     /// Info.plist key that holds the App Group identifier.
     public nonisolated static let appGroupInfoKey = "PtarmiganAppGroup"
 
@@ -228,6 +250,9 @@ public final class FridgeConnection {
 
     public private(set) var state: ConnectionState = .idle
     public private(set) var status: FridgeStatus?
+    /// When `status` arrived. It stays with the status while the link is down, so the app can
+    /// say how old the numbers on screen are; `nil` whenever `status` is.
+    public private(set) var statusReceivedAt: Date?
     public private(set) var control: ControlState = .unverified
     public private(set) var readOnlyReason: ReadOnlyReason?
     /// Set by the latest `send` when it changed something else as well; cleared by the next `send`.
@@ -266,6 +291,14 @@ public final class FridgeConnection {
     /// the hold of the test that came after it.
     @ObservationIgnored private var controlTestToken = 0
 
+    /// Connecting failed at once again and again in the background, so the app stopped asking
+    /// and waits until it is opened. Cleared when a link comes up.
+    public private(set) var isBackgroundReconnectPaused = false
+
+    /// Whether the app runs in the background now. The app sets this; it decides how a failed
+    /// attempt is retried and whether received frames are logged with their spacing.
+    @ObservationIgnored public var isInBackground: @MainActor () -> Bool = { false }
+
     private let central: any BLECentral
     private let defaults: UserDefaults
     private let clock: any ConnectionClock
@@ -295,6 +328,26 @@ public final class FridgeConnection {
     @ObservationIgnored private var pinTimer: (any ScheduledAction)?
     @ObservationIgnored private var pollTimer: (any ScheduledAction)?
     @ObservationIgnored private var waitPollTimer: (any ScheduledAction)?
+    /// Looks for a connected link that has gone quiet (`silenceLimit`).
+    @ObservationIgnored private var watchdogTimer: (any ScheduledAction)?
+    /// Runs while a check read waits for its answer (`checkTimeout`).
+    @ObservationIgnored private var checkTimer: (any ScheduledAction)?
+    /// When the current link last carried a valid frame (or came up).
+    @ObservationIgnored private var lastHeard: Date?
+    /// Counts valid frames received, so a check can tell whether anything came since it began.
+    @ObservationIgnored private var heardCount = 0
+    /// A link the app dropped on purpose because it went quiet; its drop opens it again at once.
+    @ObservationIgnored private var recycling: UUID?
+    /// Opens the dropped link again if the system never reports the drop.
+    @ObservationIgnored private var recycleTimer: (any ScheduledAction)?
+    /// Links dropped and opened again in a row with no frame in between, for the watchdog's backoff.
+    @ObservationIgnored private var recyclesInARow = 0
+    /// When the previous frame arrived on the current link, for the background log lines.
+    @ObservationIgnored private var lastFrameAt: Date?
+    /// When each peripheral's latest connection request was made.
+    @ObservationIgnored private var connectRequestedAt: [UUID: Date] = [:]
+    /// Instant failures in a row in the background, per peripheral.
+    @ObservationIgnored private var instantFailures: [UUID: Int] = [:]
     /// Failed attempts since the last successful connection, per peripheral, for the retry backoff.
     @ObservationIgnored private var failureCounts: [UUID: Int] = [:]
     /// Restored peripherals that are not saved coolers; cancelled once the radio is on.
@@ -479,6 +532,7 @@ public final class FridgeConnection {
         savedFridges.remove(at: index)
         persist()
         status = nil
+        statusReceivedAt = nil
         hasFreshStatus = false
         control = .unverified
         readOnlyReason = nil
@@ -552,6 +606,23 @@ public final class FridgeConnection {
     public func refreshStatus() {
         guard state == .connected, let connected else { return }
         central.readStatus(connected)
+    }
+
+    /// Call when the app comes to the foreground.
+    ///
+    /// While the app was suspended the system may have kept the link up with nothing arriving on
+    /// it, and the timers that would have noticed did not run. So the status is read at once,
+    /// and if nothing answers within `checkTimeout` the link is dropped and opened again, which
+    /// reads the status and turns notifications on afresh. A reconnect that is waiting out a
+    /// retry delay is started now instead.
+    public func appDidBecomeActive() {
+        guard central.state == .poweredOn else { return }
+        if state == .connected, let connected {
+            check(connected, note: "app is active again; reading the status")
+        } else {
+            resumePausedReconnects()
+            retryNow()
+        }
     }
 
     /// Waits `seconds` on the connection's clock.
@@ -788,6 +859,11 @@ public final class FridgeConnection {
         fallbackTimer?.cancel()
         pinTimer?.cancel()
         pollTimer?.cancel()
+        stopLinkChecks()
+        endRecycling()
+        recyclesInARow = 0
+        instantFailures = [:]
+        isBackgroundReconnectPaused = false
     }
 
     /// The saved coolers in the order they are tried: the picked one alone, or all of them with
@@ -866,18 +942,51 @@ public final class FridgeConnection {
 
     private func issueConnect(_ peripheral: UUID) {
         attempts.insert(peripheral)
+        requestConnect(peripheral)
+    }
+
+    /// Every connection request goes through here, so a failure can tell how long it waited.
+    private func requestConnect(_ peripheral: UUID) {
+        connectRequestedAt[peripheral] = clock.now
         central.connect(peripheral)
     }
 
     /// Tries `peripheral` again after a delay that grows with each failure.
     private func scheduleRetry(_ peripheral: UUID) {
         let failures = failureCounts[peripheral, default: 0]
+        if isInBackground() {
+            // No timer runs while the app is suspended, so a retry on a timer would wait until the
+            // app is opened. A connection request that is left open never times out, costs nothing
+            // while it waits, and the system wakes the app when the cooler answers it. So there is
+            // always one, however often the attempts fail.
+            failureCounts[peripheral] = failures + 1
+            retryTimers.removeValue(forKey: peripheral)?.cancel()
+            // A request that failed at once never waited for the cooler. Asking again at once
+            // would spin, and no timer can pace it, so after a few the app stops and waits.
+            let waited = connectRequestedAt[peripheral].map { clock.now.timeIntervalSince($0) } ?? .infinity
+            let instant = waited < Self.instantFailureWindow ? instantFailures[peripheral, default: 0] + 1 : 0
+            instantFailures[peripheral] = instant
+            if instant >= Self.instantFailureLimit {
+                if !isBackgroundReconnectPaused {
+                    isBackgroundReconnectPaused = true
+                    record(.event, [], note: "in the background: connecting fails at once; waiting until the app is opened")
+                }
+                return
+            }
+            if failures < Self.backgroundImmediateRetries {
+                record(.event, [], note: "in the background: connecting again at once")
+            } else if failures == Self.backgroundImmediateRetries {
+                record(.event, [], note: "in the background: attempts keep failing; keeping one connection request open")
+            }
+            requestConnect(peripheral)
+            return
+        }
         let delay = min(Self.retryDelay * Double(1 << min(failures, 5)), Self.maxRetryDelay)
         failureCounts[peripheral] = failures + 1
         retryTimers[peripheral]?.cancel()
         retryTimers[peripheral] = clock.schedule(after: delay) { [weak self] in
             guard let self, self.attempts.contains(peripheral), self.connected == nil else { return }
-            self.central.connect(peripheral)
+            self.requestConnect(peripheral)
         }
     }
 
@@ -908,6 +1017,143 @@ public final class FridgeConnection {
         }
     }
 
+    // MARK: Keeping the link honest
+
+    /// How long the current link may be quiet before it is checked: `silenceLimit`, doubled for
+    /// each drop in a row that brought nothing back, up to `maxSilenceLimit`.
+    private var currentSilenceLimit: TimeInterval {
+        min(Self.silenceLimit * Double(1 << min(recyclesInARow, 8)), Self.maxSilenceLimit)
+    }
+
+    /// Looks again when the current link will have been quiet for `currentSilenceLimit`. Time is
+    /// the clock's wall time, so a link that went quiet while the phone slept is checked as soon
+    /// as the timer gets to run.
+    private func armWatchdog() {
+        watchdogTimer?.cancel()
+        watchdogTimer = nil
+        guard let peripheral = connected else { return }
+        let quiet = clock.now.timeIntervalSince(lastHeard ?? clock.now)
+        watchdogTimer = clock.schedule(after: max(currentSilenceLimit - quiet, 0)) { [weak self] in
+            guard let self, self.connected == peripheral else { return }
+            self.watchdogTimer = nil
+            let quiet = self.clock.now.timeIntervalSince(self.lastHeard ?? self.clock.now)
+            if quiet >= self.currentSilenceLimit {
+                self.check(peripheral, note: "nothing from the cooler for \(Int(quiet)) s; reading the status")
+            } else {
+                self.armWatchdog()
+            }
+        }
+    }
+
+    /// Reads the status, and drops and reopens the link if no frame answers within `checkTimeout`.
+    private func check(_ peripheral: UUID, note: String) {
+        // One check at a time; the running one decides.
+        guard checkTimer == nil else { return }
+        record(.event, [], note: note)
+        let heard = heardCount
+        central.readStatus(peripheral)
+        decideCheck(on: peripheral, heard: heard, generation: linkGeneration, after: Self.checkTimeout, held: false)
+    }
+
+    /// After `delay`, keeps the link if a frame came since the check began, and otherwise drops
+    /// and reopens it.
+    ///
+    /// Never while a change is being confirmed (a write waits for its status) or a control test
+    /// holds the box: cutting the link then would cost the write its retry and end the test as
+    /// interrupted. The write has its own timeout and retry, so the decision waits until it is
+    /// done; then, if still nothing came, the status is read once more before the link is cut.
+    private func decideCheck(on peripheral: UUID, heard: Int, generation: Int, after delay: TimeInterval, held: Bool) {
+        checkTimer = clock.schedule(after: delay) { [weak self] in
+            guard let self else { return }
+            self.checkTimer = nil
+            guard self.connected == peripheral, self.linkGeneration == generation else { return }
+            if self.heardCount != heard {
+                self.armWatchdog()
+            } else if self.pending != nil || self.isControlTestRunning {
+                self.decideCheck(
+                    on: peripheral, heard: heard, generation: generation, after: Self.confirmTimeout, held: true)
+            } else if held {
+                self.check(peripheral, note: "change finished with nothing from the cooler; reading the status")
+            } else {
+                self.recycle(peripheral)
+            }
+        }
+    }
+
+    private func stopLinkChecks() {
+        watchdogTimer?.cancel()
+        watchdogTimer = nil
+        checkTimer?.cancel()
+        checkTimer = nil
+    }
+
+    /// Drops a link that has stopped answering and opens it again. The fresh connection finds
+    /// the characteristics again, reads the status and turns notifications back on.
+    private func recycle(_ peripheral: UUID) {
+        record(.event, [], note: "no answer from the cooler; connecting again")
+        recyclesInARow += 1
+        recycling = peripheral
+        central.cancelConnection(peripheral)
+        // The link is treated as lost now, without waiting for the system to report it.
+        connected = nil
+        hasFreshStatus = false
+        pollTimer?.cancel()
+        stopLinkChecks()
+        resolvePending(false)
+        state = .disconnected(since: clock.now)
+        if candidates().count > 1 { scheduleFallback() }
+        restartPinTimer()
+        recycleTimer?.cancel()
+        recycleTimer = clock.schedule(after: Self.retryDelay) { [weak self] in
+            // The system has not reported the drop: open the link again anyway.
+            guard let self, self.recycling == peripheral else { return }
+            self.endRecycling()
+            if self.attempts.contains(peripheral), self.connected == nil { self.requestConnect(peripheral) }
+        }
+    }
+
+    private func endRecycling() {
+        recycling = nil
+        recycleTimer?.cancel()
+        recycleTimer = nil
+    }
+
+    /// Call when the app goes to the background. Timers stop running then, so a reconnect that
+    /// waits on one is turned into an open connection request now, which wakes the app when the
+    /// cooler answers. The count of failed attempts starts over.
+    public func appDidEnterBackground() {
+        guard central.state == .poweredOn else { return }
+        failureCounts = [:]
+        instantFailures = [:]
+        if let peripheral = recycling {
+            // The drop the app asked for has not been reported yet: do not wait for it.
+            endRecycling()
+            if attempts.contains(peripheral), connected == nil { requestConnect(peripheral) }
+        }
+        retryNow()
+    }
+
+    /// Asks again for the coolers whose requests kept failing at once in the background.
+    private func resumePausedReconnects() {
+        let paused = instantFailures.filter { $0.value >= Self.instantFailureLimit }.map(\.key)
+        instantFailures = [:]
+        guard connected == nil else { return }
+        for peripheral in paused where attempts.contains(peripheral) && retryTimers[peripheral] == nil {
+            requestConnect(peripheral)
+        }
+    }
+
+    /// Starts every reconnect that is waiting out a retry delay now, with the backoff reset.
+    private func retryNow() {
+        guard connected == nil, !retryTimers.isEmpty else { return }
+        let waiting = Array(retryTimers.keys)
+        cancelRetries()
+        failureCounts = [:]
+        for peripheral in waiting where attempts.contains(peripheral) {
+            requestConnect(peripheral)
+        }
+    }
+
     private func stopScanning() {
         if userScan || !scanningFor.isEmpty { central.stopScan() }
         userScan = false
@@ -934,6 +1180,11 @@ public final class FridgeConnection {
         pinTimer?.cancel()
         pinTimer = nil
         pollTimer?.cancel()
+        stopLinkChecks()
+        endRecycling()
+        recyclesInARow = 0
+        instantFailures = [:]
+        isBackgroundReconnectPaused = false
     }
 
     /// Cancels the connection to every saved cooler except `keep`, and except the one that is
@@ -968,6 +1219,7 @@ public final class FridgeConnection {
         }
         currentKey = key
         status = nil
+        statusReceivedAt = nil
         hasFreshStatus = false
         isPollingStatus = false
         legacyModeCodes = false
@@ -1094,6 +1346,9 @@ public final class FridgeConnection {
         pinTimer = nil
         cancelRetries()
 
+        endRecycling()
+        instantFailures = [:]
+        isBackgroundReconnectPaused = false
         connected = peripheral
         linkGeneration += 1
         hasFreshStatus = false
@@ -1101,6 +1356,7 @@ public final class FridgeConnection {
         // Whatever status was held from before the link dropped is stale. It stays
         // visible while disconnected, but must not confirm a send on the new link.
         status = nil
+        statusReceivedAt = nil
         readAssembler = LoggingAssembler()
         notifyAssembler = LoggingAssembler()
         connectTimer?.cancel()
@@ -1116,6 +1372,12 @@ public final class FridgeConnection {
         }
         central.readStatus(peripheral)
         central.subscribe(peripheral)
+        // A link that comes up counts as heard from; if neither the read nor a notification
+        // follows, the watchdog finds out.
+        stopLinkChecks()
+        lastHeard = clock.now
+        lastFrameAt = nil
+        armWatchdog()
     }
 
     fileprivate func handleFailure(_ peripheral: UUID) {
@@ -1125,15 +1387,22 @@ public final class FridgeConnection {
 
     fileprivate func handleDisconnect(_ peripheral: UUID) {
         guard attempts.contains(peripheral) else { return }
+        if recycling == peripheral {
+            // The drop the app asked for, of a link that had gone quiet: open it again at once.
+            endRecycling()
+            if connected == nil { requestConnect(peripheral) }
+            return
+        }
         let wasConnected = connected == peripheral
         connected = nil
         hasFreshStatus = false
         pollTimer?.cancel()
+        stopLinkChecks()
         resolvePending(false)
         if wasConnected {
             state = .disconnected(since: clock.now)
             // Keep a connection attempt open so the box reconnects as soon as it is back.
-            central.connect(peripheral)
+            requestConnect(peripheral)
             // With other coolers saved, they are tried too if this one does not come back soon.
             if candidates().count > 1 { scheduleFallback() }
             restartPinTimer()
@@ -1156,8 +1425,25 @@ public final class FridgeConnection {
                 record(.incoming, dropped, note: "rejected")
             case .frame(let frame):
                 record(.incoming, frame.encode())
+                if isInBackground() {
+                    // Shows how often the cooler really reports while the app is not on screen.
+                    let note = lastFrameAt.map {
+                        "in the background: frame \(Int(clock.now.timeIntervalSince($0).rounded())) s after the previous one"
+                    } ?? "in the background: first frame on this link"
+                    record(.event, [], note: note)
+                }
+                lastFrameAt = clock.now
+                // Any valid frame shows the link is alive.
+                lastHeard = clock.now
+                heardCount += 1
+                if recyclesInARow > 0 {
+                    // The link carries frames again: back to the normal check interval.
+                    recyclesInARow = 0
+                    armWatchdog()
+                }
                 guard let parsed = FridgeStatus.parse(frame) else { continue }
                 status = parsed
+                statusReceivedAt = clock.now
                 hasFreshStatus = true
                 statusSequence += 1
                 if parsed.version == .v1, let modeByte = frame.payload.last {
@@ -1178,7 +1464,7 @@ public final class FridgeConnection {
         guard peripheral == connected else { return }
         switch operation {
         case .subscribe:
-            record(.event, [], note: "notifications failed (\(message)); reading status every 15 s")
+            record(.event, [], note: "notifications failed (\(message)); reading status every 15 s; no updates while the app is in the background")
             isPollingStatus = true
             startPolling(peripheral)
         case .write:

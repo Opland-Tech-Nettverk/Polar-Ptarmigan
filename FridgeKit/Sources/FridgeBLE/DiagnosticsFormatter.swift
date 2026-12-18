@@ -119,6 +119,8 @@ public enum DiagnosticsFormatter {
         boxName: String?,
         mac: MacAddress?,
         entries: [LogEntry],
+        isPollingStatus: Bool = false,
+        isBackgroundReconnectPaused: Bool = false,
         includeFullAddress: Bool = false,
         timeZone: TimeZone = .current
     ) -> String {
@@ -130,6 +132,7 @@ public enum DiagnosticsFormatter {
             "Protocol version: \(protocolVersion(status))",
             "Connection: \(describe(state))",
             "Control: \(describe(control, readOnlyReason))",
+            "Background updates: \(backgroundUpdates(state: state, isPollingStatus: isPollingStatus, reconnectPaused: isBackgroundReconnectPaused))",
             "Box: \(boxName.map(shownName) ?? "none")",
             "Address: \(mac.map(shownMac) ?? "none")",
         ]
@@ -169,6 +172,15 @@ public enum DiagnosticsFormatter {
         case .connected: "connected"
         case .disconnected: "disconnected"
         }
+    }
+
+    /// Whether the widget and the Live Activity can follow the cooler while the app is in the
+    /// background. Only notifications wake a suspended app; a status that has to be read on a
+    /// timer cannot come while it sleeps.
+    static func backgroundUpdates(state: ConnectionState, isPollingStatus: Bool, reconnectPaused: Bool = false) -> String {
+        if reconnectPaused { return "paused (connecting fails at once; waits until the app is opened)" }
+        if isPollingStatus { return "not possible (the cooler sends no notifications)" }
+        return state == .connected ? "possible (notifications on)" : "unknown until connected"
     }
 
     static func describe(_ control: ControlState, _ reason: ReadOnlyReason?) -> String {

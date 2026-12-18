@@ -105,7 +105,8 @@ struct MainScreen: View {
             coolerName: connection.savedFridge.map {
                 CoolerNaming.displayName(of: $0, among: connection.savedFridges)
             },
-            coolers: CoolerChoice.list(of: connection.savedFridges, current: connection.savedFridge)
+            coolers: CoolerChoice.list(of: connection.savedFridges, current: connection.savedFridge),
+            updatedAt: connection.statusReceivedAt
         )
     }
 
@@ -320,6 +321,7 @@ struct MainContent: View {
                 Text(state.statusLine?.title ?? state.link.placeholder)
                     .font(.subheadline)
                     .foregroundStyle(state.isLive ? (state.statusLine?.tint ?? .secondary) : .secondary)
+                readingAge
             }
             .accessibilityElement(children: .combine)
         }
@@ -327,6 +329,20 @@ struct MainContent: View {
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 28))
+    }
+
+    /// "Updated 3 min ago" once the numbers are more than a minute old, so an old reading is
+    /// never taken for a current one. Redrawn every few seconds from then on, not before.
+    @ViewBuilder private var readingAge: some View {
+        if let updatedAt = state.updatedAt, state.hasStatus {
+            TimelineView(ReadingAgeSchedule(updatedAt: updatedAt)) { context in
+                if let minutes = ReadingAge.minutes(since: updatedAt, now: context.date) {
+                    Text(verbatim: readingAgeText(minutes: minutes))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     private var targetCard: some View {
@@ -424,6 +440,20 @@ struct MainContent: View {
     }
 }
 
+/// When the age line is redrawn: once when the reading turns a minute old, then every
+/// `interval` seconds. A fresh reading is not redrawn for nothing.
+struct ReadingAgeSchedule: TimelineSchedule {
+    static let interval: TimeInterval = 15
+    let updatedAt: Date
+
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldSequence<Date, (Date?, Bool)> {
+        let shownFrom = updatedAt.addingTimeInterval(ReadingAge.showAfter)
+        return sequence(first: startDate) { date in
+            date < shownFrom ? shownFrom : date.addingTimeInterval(Self.interval)
+        }
+    }
+}
+
 // MARK: Previews
 
 private extension MainState {
@@ -439,13 +469,15 @@ private extension MainState {
         notice: CommandSender.Notice? = nil,
         controlTestRunning: Bool = false,
         coolerName: String? = nil,
-        coolers: [CoolerChoice] = []
+        coolers: [CoolerChoice] = [],
+        updatedAt: Date? = nil
     ) -> MainState {
         MainState(
             current: current, target: target, mode: mode, protection: protection,
             link: link, control: control, readOnlyReason: readOnlyReason,
             isSending: isSending, notice: notice, presets: PresetStore.defaultPresets,
-            controlTestRunning: controlTestRunning, coolerName: coolerName, coolers: coolers
+            controlTestRunning: controlTestRunning, coolerName: coolerName, coolers: coolers,
+            updatedAt: updatedAt
         )
     }
 }
@@ -493,6 +525,9 @@ private let twoCoolers = [
 }
 #Preview("Control test running") { MainPreview(state: .sample(controlTestRunning: true)) }
 #Preview("Link lost, stale status") { MainPreview(state: .sample(link: .disconnected)) }
+#Preview("Old reading") {
+    MainPreview(state: .sample(link: .disconnected, updatedAt: Date().addingTimeInterval(-180)))
+}
 #Preview("Busy, large text") {
     MainPreview(state: .sample(link: .busy)).dynamicTypeSize(.accessibility2)
 }

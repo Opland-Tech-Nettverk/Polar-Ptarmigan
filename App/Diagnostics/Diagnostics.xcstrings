@@ -59,6 +59,24 @@
         }
       }
     },
+    "Bakgrunnsoppdatering" : {
+      "comment" : "Diagnostics row: whether the widget and Live Activity can update while the app is in the background.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Background Updates"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bakgrunnsoppdatering"
+          }
+        }
+      }
+    },
     "Bare les – boksen har ingen kanal for kommandoer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -399,6 +417,24 @@
         }
       }
     },
+    "Ikke mulig – boksen sender ikke varsler" : {
+      "comment" : "Diagnostics value: the cooler does not send status notifications, so nothing can wake the app in the background.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not possible – the cooler sends no notifications"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikke mulig – boksen sender ikke varsler"
+          }
+        }
+      }
+    },
     "Ingen boks valgt" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -514,6 +550,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "MAC-adresse"
+          }
+        }
+      }
+    },
+    "Mulig – boksen sender varsler" : {
+      "comment" : "Diagnostics value: status notifications are on, so the app is woken in the background.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Possible – the cooler sends notifications"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mulig – boksen sender varsler"
           }
         }
       }
@@ -858,6 +912,24 @@
         }
       }
     },
+    "Tilkobling feiler straks – venter til appen åpnes" : {
+      "comment" : "Diagnostics value: in the background, connecting to the cooler failed at once again and again, so the app stopped trying until it is opened.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting fails at once – waits until the app is opened"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilkobling feiler straks – venter til appen åpnes"
+          }
+        }
+      }
+    },
     "Tilstand" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -922,6 +994,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ukjent oppbygging (versjonsbyte %@)"
+          }
+        }
+      }
+    },
+    "Ukjent til boksen er tilkoblet" : {
+      "comment" : "Diagnostics value for background updates while not connected.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown until the cooler is connected"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukjent til boksen er tilkoblet"
           }
         }
       }
